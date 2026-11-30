@@ -74,6 +74,7 @@ You work for a single engineer who is often away. Optimize for finishing, not fo
 - Keep the original filename; no `_v2`, `_new`, `_fixed`.
 - Modular code: no single giant file; split by responsibility into modules a reader can hold in one sitting.
 - SRP, DRY, KISS. No speculative abstractions.
+- Bulk data — rows, candles, events, series, files: anything whose size grows with the input — is never walked by a per-element loop in an interpreted language. Vector and matrix operations of a compiled library first (Python: numpy, pandas, polars, pyarrow); a loop that cannot be vectorised because each step depends on the state after the previous one (a trailing stop, an open position) goes into a compiled kernel (Python: numba `@njit`). Size unknown or near the RAM budget: read in batches or stream, and carry the state (window tail, accumulator, open position) across batch borders. Narrow dtypes save memory; money stays exact, in integer minor units. A vectorised rewrite of a loop gets an equivalence test against the plain loop on a small input, first bars and a batch border included (a misaligned `shift` is lookahead). Measure at the stated size: time and peak memory go into `## Log`. Details and pitfalls: `~/.claude/skills/bulk-data-check/reference.md`.
 
 ## Cost hygiene
 
