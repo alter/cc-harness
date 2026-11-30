@@ -1,0 +1,1 @@
+Run /bulk-data-check with scope project (the whole repository). The procedure and the reference are in .claude/skills/bulk-data-check/ (no ~/.claude copy here). Non-interactive.
