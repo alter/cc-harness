@@ -189,7 +189,7 @@ Independence is the whole point. If this session wrote the code or the tests, it
 
 ## 9. The night, unattended
 
-`cc-night <plan>` (`night.sh`): checks that `status` is `draft|running`, sets it to `running`, clears `.claude/plan-pause`, and starts `claude --dangerously-skip-permissions --effort high --name night:<slug> --settings '{"autoContinueAtUsageLimit":true}' "/run <plan>"`. Sandbox without production credentials only. The follow-up `/test-audit`, `/pgsql-slow-queries` and `/attack` runs go through `claude -p`, where fork subagents (`subagent_type: "fork"`) are on by default since 2.1.302 (`CLAUDE_CODE_FORK_SUBAGENT=0` turns them off): a fork counts against `CC_SUBAGENT_BUDGET` but is not model- or effort-capped, because it is the parent itself.
+`cc-night <plan>` (`night.sh`): checks that `status` is `draft|running`, sets it to `running`, clears `.claude/plan-pause`, and starts `claude --dangerously-skip-permissions --effort high --name night:<slug> --settings '{"autoContinueAtUsageLimit":true}' "/run <plan>"`. Sandbox without production credentials only. The follow-up `/test-audit`, `/pgsql-slow-queries`, `/bulk-data-check` and `/attack` runs go through `claude -p`, where fork subagents (`subagent_type: "fork"`) are on by default since 2.1.302 (`CLAUDE_CODE_FORK_SUBAGENT=0` turns them off): a fork counts against `CC_SUBAGENT_BUDGET` but is not model- or effort-capped, because it is the parent itself.
 
 Three layers keep it from stalling:
 1. the contract and `/run` — do not end a turn while a `- [ ]` remains;
@@ -215,6 +215,7 @@ To stop: `touch .claude/plan-pause` or `status: paused` in the plan file. In the
 | `attacker` | opus high, 250 turns | Read, Grep, Glob, Bash, Write, Edit | `/attack`: source → sink map, mandatory minimum, catalogs, reproduction with inert probes, `ATTACK.md` | Bash was called |
 | `test-auditor` | opus high, 250 turns | Read, Grep, Glob, Bash, Write | `/test-audit`: timing, flakiness, census, order/parallel probes, `TEST-AUDIT.md` | Bash was called |
 | `pg-checker` | sonnet high, 40 turns | Read, Grep, Glob, Bash | `/pgsql-slow-queries`: held transactions, missing indexes, read-only | Read or Grep was called |
+| `bulk-checker` | sonnet high, 40 turns | Read, Grep, Glob, Bash | `/bulk-data-check`: per-element loops over bulk data, full loads over the memory budget, state lost at batch borders, read-only | Read or Grep was called |
 | anything else | — | — | — | at least one tool call behind a claim of "done" |
 
 The last two turns of every count above are reserved by `turn-guard` for the report: an agent with 10 turns works for 8, is told so at the start, and on turns 9 and 10 can only hand back what it has. A resume gives the same count again, not a longer one.
