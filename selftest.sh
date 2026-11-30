@@ -1125,7 +1125,7 @@ for f in "$RC" "$RT/AGENTS.md"; do
   names "rules-bulk-$w-batches: state carried across batch borders" "$f" 'across batch borders'
   names "rules-bulk-$w-money: money stays in integer minor units" "$f" 'integer minor units'
   names "rules-bulk-$w-equivalence: a vectorised rewrite is tested against the plain loop" "$f" 'against the plain loop'
-  names "rules-bulk-$w-measure: time and peak memory at the stated size" "$f" 'peak memory'
+  names "rules-bulk-$w-measure: time and peak memory at the stated size" "$f" 'time and peak memory'
   names "rules-bulk-$w-reference: points to the reference" "$f" 'bulk-data-check/reference\.md'
 done
 BS="$RS/bulk-data-check/SKILL.md"; BA="$TARGET/agents/bulk-checker.md"
