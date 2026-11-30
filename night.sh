@@ -103,6 +103,15 @@ if [ "${CC_NIGHT_PGSQL:-1}" != 0 ] && grep -rqlIE --exclude-dir=.git --exclude-d
     -p "/pgsql-slow-queries project" < /dev/null || true
 fi
 
+if [ "${CC_NIGHT_BULK:-1}" != 0 ] && grep -rqlIE --include='*.py' --include='*.pyx' --include='*.ipynb' --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages '^[[:space:]]*"?(import|from)[[:space:]]+(numpy|pandas|polars|pyarrow|numba|duckdb)([[:space:].,]|$)' . 2>/dev/null; then
+  echo "bulk data: /bulk-data-check project"
+  claude \
+    --dangerously-skip-permissions \
+    --effort high \
+    --name "$name:bulk" \
+    -p "/bulk-data-check project" < /dev/null || true
+fi
+
 if [ "${CC_NIGHT_ATTACK:-1}" != 0 ]; then
   echo "attack: /attack milestone, every catalog; ATTACK.md next to the plan"
   claude \
