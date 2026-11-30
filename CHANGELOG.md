@@ -2,6 +2,27 @@
 
 One entry per `stable-*` tag, newest first. The reasons and the evidence behind each entry are in the plan under `docs/plans/` named in it.
 
+## stable-2026-11-30 — computation over bulk data: vectorised, compiled, streamed, measured
+
+Plan: `docs/plans/bulk-data.md`.
+
+### Added
+- A rule for code that computes over bulk data — rows, candles, events, series, files whose size grows with the input — in the contract (`## Code`) and the template `AGENTS.md`: no per-element loop in an interpreted language; vector and matrix operations of a compiled library first; a loop that cannot be vectorised because each step depends on the previous state (a trailing stop, an open position) goes into a compiled kernel; with the size unknown or near the RAM budget, read in batches or stream and carry the state across batch borders; money stays exact, in integer minor units; a vectorised rewrite of a loop gets an equivalence test against the plain loop; time and peak memory are measured at the stated size. Python names (numpy, pandas, polars, pyarrow, numba) appear in the contract as examples only; `/plan`, `/run-task` and `/run` carry the principle without them.
+- `/plan` asks the largest input and the RAM budget for a task that computes over bulk data, unless `docs/PROJECT.md` or the task states them, and writes a measured run at that size into the task's verify. `/run-task` appends time and peak memory to the task's Log line.
+- `/bulk-data-check [diff | <path> | project]` with the `bulk-checker` agent (Sonnet, read-only), on the pattern of `/pgsql-slow-queries`: per-element interpreted loops over bulk data, full loads of an input that may not fit, state lost at batch borders. Severity follows the declared size: BLOCK for a full load over the budget or a per-element loop over a declared bulk input, PLAUSIBLE when no size is declared. A loop inside a compiled kernel is never a finding. It runs beside the reviewer in `/run`'s review loop when a diff touches data code, and at night when Python code imports numpy, pandas, polars, pyarrow, numba or duckdb outside `.venv`, `venv` and `site-packages` (`CC_NIGHT_BULK=0` turns it off).
+- `skills/bulk-data-check/reference.md`: 44 items for numpy 2.5, pandas 3.1, pyarrow 26, numba 0.68 and polars 2.2, each with its URL, retrieved 2026-11-30.
+- Agent cases `bulk-checker` (planted `iterrows` loop and whole-file `read_csv` against a declared 20M-row, 512 MB job; decoys: an `@njit` kernel and `rolling`) and `bulk-default` (the main agent asked for trailing-stop exits over a Parquet candle file stated as 20,000,000 rows in 384 MB; the judge generates the file, compares with a whole-file reference and holds peak memory and time). Both need `BULK_PY`, a Python with numpy, pandas, pyarrow and numba.
+
+### Evidence
+- `./selftest.sh`: 674 checks at the start, 719 at the end, none red, every one of the 674 still green; a trial install 736, the live install 737. 45 new: 36 reference checks of the rules, all seen red before the texts were written; 3 night checks — `night-runs-bulk` seen red before the trigger, `night-skips-bulk` and `night-bulk-off` seen red on scratch copies without the `.venv` exclusion and without the switch; the reference loop's two checks for the new file.
+- The `bulk-default` judge, before any paid run, on four hand-written implementations at 20,000,003 rows: pandas per-row `.iat` loop red (time limit 16.8 s; it takes about 40 s per million rows), whole `read_parquet` red (1045 MB), state reset at batch borders red (exits differ), streamed reader with a numba kernel green (1.5 s, 298 MB). The `bulk-checker` judge: red on a report that misses a defect, on one that marks a decoy CONFIRMED and on one that leaves the loop only PLAUSIBLE.
+- One live run each: `bulk-checker` reported both planted defects as BLOCK CONFIRMED with the declared size and left the decoys alone; `bulk-default`, under the installed contract, streamed the file in batches through a numba kernel with the position carried across batches, measured it at 20M rows itself, and passed at 1.21 s and 218 MB with the exact reference result.
+
+### Not covered
+- A tight Python loop over plain lists ran the live case's 20,000,003 rows in 3.8 s at 202 MB on Python 3.14 — inside both limits — so the live case does not catch that shape; `bulk-checker` reports it by reading. The live case catches by outcome the shapes that cost minutes or gigabytes: pandas per-row access, full loads, lost border state.
+- One run per case; a model's behaviour is not deterministic. `/plan`'s question and `/run-task`'s measurement are checked by reference, not by a live `/plan` or `/run`.
+- The reference covers Python only. `/intake` and the template `docs/PROJECT.md` do not ask the size; `/plan` asks it per plan.
+
 ## stable-2026-11-22-2 — the test coverage level is the project's choice, smallest by default
 
 Plan: `docs/plans/lean.md`.
