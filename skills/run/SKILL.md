@@ -58,6 +58,7 @@ Trade: every worker is a cold start (system prompt + tools + CLAUDE.md + AGENTS.
 - `/verify-task` does not follow the review. The user runs it on finished tasks; the Finish report lists which are ready.
 - A task whose SECURITY block adds a sink, or whose DATA adds an `interpretable=yes` field, also gets `/attack <task dir>` after the review; its CONFIRMED findings enter this same loop. At night `cc-night` runs `/attack milestone` after the full run (`CC_NIGHT_ATTACK=0` turns it off).
 - When the reviewed diff touches code that talks to PostgreSQL (a driver import, SQL, a migration, an ORM model), `/pgsql-slow-queries diff` runs beside the reviewer; its CONFIRMED findings become fix tasks the same way, a transaction held across an outside wait blocks the task. At night `cc-night` runs it on the whole project when the repository uses PostgreSQL (`CC_NIGHT_PGSQL=0` turns it off).
+- When the reviewed diff touches code that computes over bulk data (an array or data-frame library, a reader of data files, a loop over rows), `/bulk-data-check diff` runs beside the reviewer; its CONFIRMED findings become fix tasks the same way, a BLOCK finding holds the task. At night `cc-night` runs it on the whole project when the repository has such code (`CC_NIGHT_BULK=0` turns it off).
 
 ## What is not allowed
 
