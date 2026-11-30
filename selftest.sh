@@ -970,7 +970,7 @@ check "fullrun-machine-low-memory: the machine's lowest available memory during 
 ls "$frp/report"/FULLRUN-*.md >/dev/null 2>&1 && ok "fullrun writes its report into --out" || bad "fullrun writes its report into --out" "$(ls "$frp/report" 2>&1)"
 
 echo "== skill references"
-for ref in "$TARGET/skills/attack/catalogs.md" "$TARGET/skills/pgsql-slow-queries/reference.md"; do
+for ref in "$TARGET/skills/attack/catalogs.md" "$TARGET/skills/pgsql-slow-queries/reference.md" "$TARGET/skills/bulk-data-check/reference.md"; do
   name=$(basename "$(dirname "$ref")")
   if [ ! -f "$ref" ]; then bad "$name reference exists" "missing $ref"; continue; fi
   nourl=$(grep -nE '^\s*- ' "$ref" | grep -vE 'https?://' | head -3)
@@ -1106,6 +1106,44 @@ if [ "$TARGET" = "$SRC" ]; then
   names "rules-lean-docs-readme: README.md names the level row" "$SRC/README.md" "$LEVEL_ROW"
   names "rules-lean-docs-harness: HARNESS.md names the level row" "$SRC/HARNESS.md" "$LEVEL_ROW"
 fi
+
+echo "== rules: bulk data"
+for f in "$RC" "$RT/AGENTS.md"; do
+  w=contract; [ "$f" = "$RT/AGENTS.md" ] && w=agents
+  names "rules-bulk-$w-term: names bulk data" "$f" 'Bulk data'
+  names "rules-bulk-$w-loop: no per-element interpreted loop" "$f" 'per-element'
+  names "rules-bulk-$w-kernel: a path-dependent loop goes into a compiled kernel" "$f" 'compiled kernel'
+  names "rules-bulk-$w-batches: state carried across batch borders" "$f" 'across batch borders'
+  names "rules-bulk-$w-money: money stays in integer minor units" "$f" 'integer minor units'
+  names "rules-bulk-$w-equivalence: a vectorised rewrite is tested against the plain loop" "$f" 'against the plain loop'
+  names "rules-bulk-$w-measure: time and peak memory at the stated size" "$f" 'peak memory'
+  names "rules-bulk-$w-reference: points to the reference" "$f" 'bulk-data-check/reference\.md'
+done
+BS="$RS/bulk-data-check/SKILL.md"; BA="$TARGET/agents/bulk-checker.md"
+names "rules-bulk-skill-agent: /bulk-data-check delegates to bulk-checker" "$BS" 'bulk-checker'
+names "rules-bulk-skill-scope: /bulk-data-check takes diff, a path or project" "$BS" 'diff.*project'
+names "rules-bulk-skill-confirmed: CONFIRMED findings become fix tasks" "$BS" 'CONFIRMED.*task'
+names "rules-bulk-skill-plausible: PLAUSIBLE findings go to NOTES.md" "$BS" 'PLAUSIBLE.*NOTES\.md'
+names "rules-bulk-skill-block: BLOCK holds the task" "$BS" 'BLOCK'
+names "rules-bulk-skill-reference: /bulk-data-check cites the reference" "$BS" 'reference\.md'
+names "rules-bulk-agent-model: bulk-checker runs on Sonnet" "$BA" '^model: sonnet'
+names "rules-bulk-agent-tools: bulk-checker has read-only tools" "$BA" '^tools: Read, Grep, Glob, Bash$'
+names "rules-bulk-agent-where: the report has WHERE lines" "$BA" 'WHERE:'
+names "rules-bulk-agent-why: the report has WHY BAD lines" "$BA" 'WHY BAD:'
+names "rules-bulk-agent-direction: the report has DIRECTION lines" "$BA" 'DIRECTION:'
+names "rules-bulk-agent-confirmed: CONFIRMED only for a path read line by line" "$BA" 'CONFIRMED only'
+names "rules-bulk-agent-declared: severity follows the declared size" "$BA" 'declared'
+names "rules-bulk-agent-kernel: a loop inside a compiled kernel is not a finding" "$BA" 'compiled kernel'
+names "rules-bulk-agent-tools-used: the report ends with TOOLS USED" "$BA" 'TOOLS USED'
+names "rules-bulk-plan-question: /plan asks the largest input and the RAM budget" "$RS/plan/SKILL.md" 'RAM budget'
+names "rules-bulk-plan-measure: /plan writes the measurement into the verify" "$RS/plan/SKILL.md" 'peak memory'
+names "rules-bulk-run-task-log: /run-task logs time and peak memory" "$RS/run-task/SKILL.md" 'peak memory'
+names "rules-bulk-run-task-equivalence: /run-task tests a vectorised rewrite against the plain loop" "$RS/run-task/SKILL.md" 'against the plain loop'
+names "rules-bulk-run-review: /run runs /bulk-data-check diff beside the reviewer" "$RS/run/SKILL.md" '/bulk-data-check diff'
+names "rules-bulk-run-night: /run names the night switch" "$RS/run/SKILL.md" 'CC_NIGHT_BULK'
+for skill in plan run-task run; do
+  lacks "rules-bulk-neutral-$skill: /$skill names no data library" "$RS/$skill/SKILL.md" 'numpy|pandas|numba|polars|pyarrow'
+done
 
 echo "== uninstall: a trial target"
 ut="$TMP/untrial"; uh="$TMP/unhome"; mkdir -p "$uh/bin"
