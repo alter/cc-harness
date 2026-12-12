@@ -118,7 +118,10 @@ if [ -f docs/PROJECT.md ]; then
   prod_target=$(awk -F'|' '/^\| Production target/ { gsub(/^[ \t]+|[ \t]+$/, "", $3); print $3; exit }' docs/PROJECT.md)
 fi
 case "$prod_target" in _unanswered_|n/a|none) prod_target= ;; esac
-if [ "${CC_NIGHT_PROD:-1}" != 0 ] && { [ -n "$prod_target" ] || grep -rqlIE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages '^[[:space:]]*(import|from)[[:space:]]+(pika|aio_pika|kombu|celery|dramatiq|kafka|aiokafka|confluent_kafka|faststream|nats)([[:space:].,]|$)|amqplib|kafkajs|bullmq|amqp091-go|streadway/amqp|segmentio/kafka-go|confluent-kafka-go|IBM/sarama|org\.apache\.kafka|com\.rabbitmq|rdkafka|amqps?://' . 2>/dev/null; }; then
+if [ "${CC_NIGHT_PROD:-1}" != 0 ] && [ -z "$prod_target" ] && grep -rqlIE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages '^[[:space:]]*(import|from)[[:space:]]+(pika|aio_pika|kombu|celery|dramatiq|kafka|aiokafka|confluent_kafka|faststream|nats)([[:space:].,]|$)|amqplib|kafkajs|bullmq|amqp091-go|streadway/amqp|segmentio/kafka-go|confluent-kafka-go|IBM/sarama|org\.apache\.kafka|com\.rabbitmq|rdkafka|amqps?://' . 2>/dev/null; then
+  prod_target="a message-queue client in the code"
+fi
+if [ "${CC_NIGHT_PROD:-1}" != 0 ] && [ -n "$prod_target" ]; then
   echo "production: /prod-check project"
   claude \
     --dangerously-skip-permissions \
