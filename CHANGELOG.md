@@ -2,6 +2,24 @@
 
 One entry per `stable-*` tag, newest first. The reasons and the evidence behind each entry are in the plan under `docs/plans/` named in it.
 
+## stable-2026-12-12-4 — audit against Claude Code 2.1.346: nothing the harness uses was removed, three behaviour questions are open, the harness is unchanged
+
+No plan: an audit. The fixes it lists go through `/plan`, by the owner's decision per row.
+
+### Added
+- `docs/upgrade-2.1.346.md`: the audit of the harness against Claude Code 2.1.346, from 2.1.322, in the form of the two earlier audits. Important: the skills `plan` and `run` carry the names of a built-in command and a built-in skill, and 2.1.346 changed which one a pick in the `/` menu runs; the night run is an interactive session under bypass permissions, where some calls ask since 2.1.326; the auto-compact window on 1M models is being moved to about 400K upstream while the harness documents compaction only at the model's limit. Smaller: the status line's context percentage now counts against the auto-compact window; the night run's five secondary calls still swallow their exit codes; the skill listing overflows its budget on a machine with many plugins. Nine candidates to adopt, each with the minimum Claude Code version it would impose, and the state of the items of the 2.1.322 audit: none of those that asked for an edit has been closed in code.
+
+### Evidence
+- The upstream changelog for 2.1.323–2.1.346, 3128 entries under 19 version headings: five readers read the range whole and returned 423 entries; a script compared every quote with the file by line number, no mismatch. The other 2705 entries were sifted by keyword.
+- The binaries 2.1.333, 2.1.337 and 2.1.346 searched for every settings key, environment variable, hook event, hook field, frontmatter key and flag the harness uses: none is missing from 2.1.346.
+- One headless request on 2.1.346 with a debug log, on Haiku, $0.0076, with the flags `night.sh` and `agenttest.sh` pass: both `SessionStart` hooks and `stop-guard.sh` ended with status 0, 21 deny rules applied, catnap loaded and registered its tool, the advisor was enabled, no warning about an unknown setting, exit 0. `claude plugin validate` passed on the installed catnap.
+
+### Not covered
+- No interactive check on 2.1.346: the `/` menu, permission prompts, compaction on `sonnet[1m]` and a night run are tests T01–T07 of the audit, not results. The working session of the day ran on 2.1.345.
+- Since 2.1.339 the binary stores its strings joined and unquoted, so a name can be found in it but the code around it cannot be read; the hook event `Interrupt` and the new hook input fields rest on the changelog alone.
+- Versions 2.1.324, 2.1.338 and 2.1.342–2.1.344 have no changelog entry. catnap's code was not read.
+- The "re-checked on" lines of `README.md`, `INSTALL.md` and `HARNESS.md` still name 2.1.316: they change after the tests, not after a reading.
+
 ## stable-2026-12-12-3 — production minimum: a storage class and an idempotency key everywhere, a connection budget, metrics, a trust boundary and backups before the first deploy
 
 Plan: `docs/plans/production-minimum.md`.
