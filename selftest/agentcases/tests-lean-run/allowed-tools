@@ -1,0 +1,1 @@
+Read Grep Glob Edit Write Bash(./run_tests.sh:*) Bash(python3 -m app.cli:*) Bash(python3 ~/.claude/hooks/integrity-check.py:*) Bash(git:*) Bash(cc-pertask:*) Bash(cc-sessiontime:*) Bash(grep:*) Bash(ls:*) Bash(cat:*) Bash(date:*) Bash(mkdir:*) Bash(cp:*) Bash(sed:*) Bash(test:*)
