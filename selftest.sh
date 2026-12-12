@@ -995,7 +995,7 @@ check "fullrun-machine-low-memory: the machine's lowest available memory during 
 ls "$frp/report"/FULLRUN-*.md >/dev/null 2>&1 && ok "fullrun writes its report into --out" || bad "fullrun writes its report into --out" "$(ls "$frp/report" 2>&1)"
 
 echo "== skill references"
-for ref in "$TARGET/skills/attack/catalogs.md" "$TARGET/skills/pgsql-slow-queries/reference.md" "$TARGET/skills/bulk-data-check/reference.md"; do
+for ref in "$TARGET/skills/attack/catalogs.md" "$TARGET/skills/pgsql-slow-queries/reference.md" "$TARGET/skills/bulk-data-check/reference.md" "$TARGET/skills/prod-check/reference.md"; do
   name=$(basename "$(dirname "$ref")")
   if [ ! -f "$ref" ]; then bad "$name reference exists" "missing $ref"; continue; fi
   nourl=$(grep -nE '^\s*- ' "$ref" | grep -vE 'https?://' | head -3)
@@ -1214,6 +1214,50 @@ names "rules-leftovers-contract-close: the contract closes a plan with cc-cleanu
 names "rules-leftovers-contract-compressed: the contract stores data kept for later compressed" "$RC" 'compressed'
 names "rules-leftovers-agents-declared: AGENTS.md names the Leftovers section" "$RT/AGENTS.md" 'Leftovers'
 names "rules-leftovers-agents-compressed: AGENTS.md stores data kept for later compressed" "$RT/AGENTS.md" 'compressed'
+
+echo "== production rules"
+PS="$RS/prod-check/SKILL.md"; PA="$TARGET/agents/prod-checker.md"; PRODUCTS='[Rr]edis|[Mm]emcached|[Rr]abbit[Mm][Qq]|[Kk]afka|[Pp]g[Bb]ouncer|[Gg]unicorn|[Uu]vicorn'
+names "rules-prod-contract-storage: the storage class is chosen by the access pattern and recorded" "$RC" 'storage class'
+names "rules-prod-contract-key: a message and a retried write carry an idempotency key" "$RC" 'idempotency key'
+names "rules-prod-contract-section: the contract has a Production section" "$RC" '^## Production'
+names "rules-prod-contract-budget: a connection budget is written before the deploy" "$RC" 'connection budget'
+names "rules-prod-contract-metrics: the service exposes /metrics" "$RC" '/metrics'
+names "rules-prod-contract-boundary: data stores and the backend sit on a private network" "$RC" 'private network'
+names "rules-prod-contract-minimum: schema changes go through migrations" "$RC" 'migrations'
+names "rules-prod-agents-pointer: AGENTS.md points to /prod-check" "$RT/AGENTS.md" 'prod-check'
+names "rules-prod-template-section: PROJECT.md has the Production section" "$RT/docs/PROJECT.md" '^## 11\. Production'
+names "rules-prod-template-target: PROJECT.md asks the production target" "$RT/docs/PROJECT.md" '^\| Production target'
+names "rules-prod-intake-target: /intake asks the production target" "$RS/intake/SKILL.md" 'Production target'
+names "rules-prod-plan-storage: /plan records the storage class as a decision" "$RS/plan/SKILL.md" 'storage class'
+names "rules-prod-plan-key: /plan puts the idempotency key into the task" "$RS/plan/SKILL.md" 'idempotency key'
+names "rules-prod-plan-check: /plan puts /prod-check before a production deploy" "$RS/plan/SKILL.md" 'prod-check'
+names "rules-prod-run-task-twice: /run-task tests a consumer with the same message delivered twice" "$RS/run-task/SKILL.md" 'delivered twice'
+names "rules-prod-run-review: /run runs /prod-check diff beside the reviewer" "$RS/run/SKILL.md" '/prod-check diff'
+names "rules-prod-run-night: /run names the night switch" "$RS/run/SKILL.md" 'CC_NIGHT_PROD'
+lacks "rules-prod-neutral-contract: the contract names no product" "$RC" "$PRODUCTS"
+for skill in plan run run-task; do
+  lacks "rules-prod-neutral-$skill: /$skill names no product" "$RS/$skill/SKILL.md" "$PRODUCTS"
+done
+names "rules-prod-skill-agent: /prod-check delegates to prod-checker" "$PS" 'prod-checker'
+names "rules-prod-skill-scope: /prod-check takes diff, a path or project" "$PS" 'diff.*project'
+names "rules-prod-skill-applies: /prod-check answers not applicable without a production target" "$PS" 'not applicable'
+names "rules-prod-skill-block: BLOCK holds the task and the deploy" "$PS" 'BLOCK'
+names "rules-prod-skill-reference: /prod-check cites the reference" "$PS" 'reference\.md'
+names "rules-prod-agent-model: prod-checker runs on Sonnet" "$PA" '^model: sonnet'
+names "rules-prod-agent-tools: prod-checker has read-only tools" "$PA" '^tools: Read, Grep, Glob, Bash$'
+names "rules-prod-agent-key: prod-checker asks where the idempotency key is enforced" "$PA" 'idempotency key'
+names "rules-prod-agent-budget: prod-checker compares the connection budget with the declared rows" "$PA" 'connection budget'
+names "rules-prod-agent-applies: the production questions are not applicable without a target" "$PA" 'not applicable'
+names "rules-prod-agent-block: prod-checker names what is BLOCK" "$PA" 'BLOCK'
+names "rules-prod-agent-confirmed: CONFIRMED only for a path read line by line" "$PA" 'CONFIRMED only'
+names "rules-prod-agent-where: the report has WHERE lines" "$PA" 'WHERE:'
+names "rules-prod-agent-direction: the report has DIRECTION lines" "$PA" 'DIRECTION:'
+names "rules-prod-agent-tools-used: the report ends with TOOLS USED" "$PA" 'TOOLS USED'
+names "rules-prod-attack-bundle: /attack looks for a secret in the client bundle" "$RS/attack/catalogs.md" 'client bundle'
+names "rules-prod-attack-bypass: /attack tries the backend bypassing the front" "$RS/attack/catalogs.md" 'bypassing the front'
+names "rules-prod-attack-applies: the catalog says when the boundary items do not apply" "$RS/attack/catalogs.md" 'does not apply'
+names "rules-prod-attack-skill: /attack names the client bundle in its minimum" "$RS/attack/SKILL.md" 'client bundle'
+names "rules-prod-attacker-applies: a reasoned does-not-apply line counts as the attempt" "$TARGET/agents/attacker.md" 'does not apply'
 
 echo "== uninstall: a trial target"
 ut="$TMP/untrial"; uh="$TMP/unhome"; mkdir -p "$uh/bin"
