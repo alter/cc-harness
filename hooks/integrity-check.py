@@ -40,6 +40,10 @@ CONFIG_NAMES = re.compile(
 PYPROJECT_TOOLS = ("ruff", "mypy", "pytest", "coverage", "pylint", "flake8", "black", "isort", "pyright")
 PACKAGE_KEYS = ("eslintConfig", "jest", "prettier", "stylelint")
 TEST_PATH = re.compile(r"(^|/)(tests?|__tests__|spec)/|(^|/)test_[^/]+$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$")
+STUBS = [
+    r"^\s*assert\s+\(?\s*True\s*\)?\s*(,|#|$)", r"\bassertTrue\(\s*[Tt]rue\s*\)", r"\bexpect\(\s*true\s*\)\.toBe\(\s*true\s*\)",
+    r"\bassert\.ok\(\s*true\s*\)", r"\bassert!\(\s*true\s*\)",
+]
 
 
 def git(*args: str) -> str:
@@ -113,6 +117,7 @@ def findings(base: str, deadline: float) -> tuple[list[tuple[str, str]], int]:
     out: list[tuple[str, str]] = []
     markers = [re.compile(m, re.M) for m in MARKERS + project_markers()]
     repeats = [re.compile(m, re.M) for m in REPEATS]
+    stubs = [re.compile(m, re.M) for m in STUBS]
     status = git("diff", "--name-status", base).splitlines() + [
         f"A\t{p}" for p in git("ls-files", "--others", "--exclude-standard").splitlines()
         if not p.startswith(SCRATCH)
@@ -151,6 +156,10 @@ def findings(base: str, deadline: float) -> tuple[list[tuple[str, str]], int]:
         for rx in markers:
             if len(list(rx.finditer(after))) > len(list(rx.finditer(before))):
                 out.append((path, f"a suppression was added ({rx.pattern})"))
+        if TEST_PATH.search(path):
+            for rx in stubs:
+                if len(rx.findall(after)) > len(rx.findall(before)):
+                    out.append((path, f"a constant assertion was added to a test ({rx.pattern}): it cannot fail — assert the behaviour or remove the test"))
         for rx in repeats:
             if repetitions(rx, after) > repetitions(rx, before):
                 out.append((path, f"test repetition was added ({rx.pattern}): a run is not repeated for confidence; a declared repeat= with a reason lives in PROJECT.md §6"))
@@ -175,7 +184,7 @@ def declared(plan: str | None) -> str:
 def main() -> int:
     if "integrity-check" in os.environ.get("CC_DISABLED_HOOKS", "").split(","):
         return 0
-    ap = argparse.ArgumentParser(description="Changes that make checks pass without fixing code: suppressions, weakened configs, deleted tests, a lowered coverage floor.")
+    ap = argparse.ArgumentParser(description="Changes that make checks pass without fixing code: suppressions, weakened configs, deleted tests, constant assertions in tests, a lowered coverage floor.")
     ap.add_argument("--base", required=True, help="commit the run started from")
     ap.add_argument("--plan", help="plan file; a path named under its Decisions or Assumptions is a declared change")
     args = ap.parse_args()

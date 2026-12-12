@@ -171,6 +171,15 @@ printf 'x = 1  # noqa\n' > "$ir/src/c.py"; out=$(ic); check "integrity-binary-te
 out=$(cd "$ir" && CC_INTEGRITY_SECONDS=0 python3 "$IC" --base "$base" --plan docs/plans/p.md 2>&1); rc=$?
 if [ "$rc" -eq 0 ] && grep -q 'integrity: 0 finding' <<<"$out"; then ok "integrity-deadline: past its time budget the check stops without blocking"; else bad "integrity-deadline: past its time budget the check stops without blocking" "exit $rc: $out"; fi
 rm -f "$ir/src/c.py"; (cd "$ir" && git checkout -q -- assets)
+stubs=0
+stub() { printf '%s\n' "$2" > "$ir/$1"; if grep -q 'integrity: 1 finding' <<<"$(ic)"; then stubs=$((stubs+1)); fi; reset_ir; }
+stub tests/test_b.py '    assert True'
+stub tests/test_c.py '        self.assertTrue(True)'
+stub tests/b.test.js '  expect(true).toBe(true);'
+stub tests/c.test.js '  assert.ok(true);'
+stub tests/d_test.rs '    assert!(true);'
+if [ "$stubs" -eq 5 ]; then ok "integrity-stub-flagged: a constant assertion added to a test file is a finding"; else bad "integrity-stub-flagged: a constant assertion added to a test file is a finding" "$stubs of 5 flagged"; fi
+printf 'def test_g():\n    assert result is True\n' > "$ir/tests/test_b.py"; printf 'test("x", () => { expect(ok).toBe(true); });\n' > "$ir/tests/b.test.js"; out=$(ic); check "integrity-stub-real-assert-silent: an assertion on a value is not a finding" "$out" 'integrity: 0 finding'; reset_ir
 
 sg="$TMP/sgint"; mkdir -p "$sg/docs/plans" "$sg/src"
 ( cd "$sg" && git init -q && printf 'x = 1\n' > src/a.py \
