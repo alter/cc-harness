@@ -1208,6 +1208,13 @@ for skill in plan run-task run; do
   lacks "rules-bulk-neutral-$skill: /$skill names no data library" "$RS/$skill/SKILL.md" 'numpy|pandas|numba|polars|pyarrow'
 done
 
+echo "== leftovers rules"
+names "rules-leftovers-contract-declared: the contract sends what a session creates to the plan's scratch or its Leftovers section" "$RC" 'Leftovers'
+names "rules-leftovers-contract-close: the contract closes a plan with cc-cleanup" "$RC" 'cc-cleanup'
+names "rules-leftovers-contract-compressed: the contract stores data kept for later compressed" "$RC" 'compressed'
+names "rules-leftovers-agents-declared: AGENTS.md names the Leftovers section" "$RT/AGENTS.md" 'Leftovers'
+names "rules-leftovers-agents-compressed: AGENTS.md stores data kept for later compressed" "$RT/AGENTS.md" 'compressed'
+
 echo "== uninstall: a trial target"
 ut="$TMP/untrial"; uh="$TMP/unhome"; mkdir -p "$uh/bin"
 for w in cc-night cc-fullrun cc-pertask cc-sessiontime cc-cleanup; do : > "$uh/bin/$w"; done
