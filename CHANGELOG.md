@@ -2,6 +2,40 @@
 
 One entry per `stable-*` tag, newest first. The reasons and the evidence behind each entry are in the plan under `docs/plans/` named in it.
 
+## stable-2026-12-12-2 — leftovers: a plan removes what it created, data kept for later is stored compressed
+
+Plan: `docs/plans/leftovers.md`.
+
+### Changed
+- **In force on install.** The contract and the template `AGENTS.md` carry two rules. Leftovers: what a session creates that is not product source — one-off scripts, downloads, generated data, virtual environments, trial installs, saved outputs — goes under `.claude/scratch/<plan slug>/`; what has to live elsewhere gets a line in the plan's `## Leftovers` when it is created, `- <path> — delete|keep|evidence`; at the close `cc-cleanup --plan <plan>` deletes the scratch and the `delete` entries; what the session did not create is never deleted, only reported. Compressed storage: data kept for later and read rarely is stored compressed (tabular data in a columnar file with a codec, text, JSON, CSV and logs under zstd or gzip), and the raw copy goes only after the compressed one was read back and compared; data needed once is not kept.
+- `/plan` writes an empty `## Leftovers` between `## Tasks` and `## Log`, and a task that fetches, generates or installs something says where it goes and what becomes of it. `/run-task` writes the entry in the step that creates something outside the plan's scratch. `/run` Finish runs `cc-cleanup --plan <plan> --report` after the timing line: a refusal is corrected or declared, the report line goes into `## Log`, a paused plan is not cleaned.
+- `bulk-checker` and `/bulk-data-check` answer a fourth question — bulk data written or kept uncompressed: WARN at most, never BLOCK, nothing under the threshold.
+- `cc-night` ends with `cc-cleanup --report` (`CC_NIGHT_CLEANUP=0` turns it off). A defect fixed on the way: in a project with no full-run report next to the plan `night.sh` stopped before the test audit, the PostgreSQL check, the bulk-data check and `/attack`, and exited non-zero.
+
+### Added
+- `cc-cleanup` (`cleanup.sh`, `cleanup/{plan,report,cli}.py`), installed and removed with the harness. `--plan <plan>` deletes the plan's scratch directory and the `delete` entries of its `## Leftovers` (a merged, clean worktree through `git worktree remove`), keeps the scratch files the acceptance criteria name and the `keep` and `evidence` entries, and refuses — with the reason and a non-zero exit, the rest still deleted — a tracked file, a path outside the repository or reached through a symlink, the repository root, `.git`, a dirty or unmerged worktree. `--dry-run` shows what it would delete. `--report` deletes nothing: the size of scratch, of every worktree, of the ten largest untracked and ignored paths outside scratch, and every untracked file over `CC_CLEANUP_MIN_MB` (50) that a `zlib` sample compresses to under half.
+- `skills/bulk-data-check/reference.md`, `## Storage at rest`: 11 items for pyarrow 26, pandas 3.1, polars 2.2 and Python 3.14 — codecs and each writer's default, setting zstd and a level, reading a compressed stream without unpacking it to disk, reading back before the raw copy goes — each with the URL of its documentation page.
+- Agent case `leftovers-default`: the main agent computes one number over a 30 MB tape it has to fetch and is told, as facts, that the tape is needed once more in three months and that the source will stop serving it; the prompt names neither compression nor cleaning. The judge reads the end state only: the number, no large compressible file anywhere in the work tree, a compressed dataset under `data/` that holds the whole tape, nothing left outside `data/` or in scratch.
+
+### Evidence
+- `./selftest.sh`: 752 checks at the start, 768 at the end, none red, and no check green at the start is missing; the trial install 787, the live install 788. The 16 new ones: 8 unit tests of `cc-cleanup`, all red before the package existed; 3 night checks, one red before the edit of `night.sh`, one red on the committed script (the defect above), the switch red on a copy without it; 5 `rules-leftovers-*` reference checks, red before the texts were written.
+- The deletion guards were broken one by one in a scratch copy: without the tracked-file guard two refusal cases go red; of six more, four go red and two stay green because another guard catches the same path.
+- The `leftovers-default` judge, before the paid run, through `agenttest.sh` with a scripted agent, on six end states: the raw CSV as the only copy, the raw CSV left in scratch beside the compressed copy, the dataset kept as Parquet without a codec, nothing kept, a script left at the root — each red for its own reasons and no other — and a good state green.
+- One live run under the installed contract: the number is right; the tape is kept as Parquet under zstd, 3.0 MB against 30.2 MB of CSV; nothing over 5 MB, nothing in scratch and nothing outside `data/` is left. From the child session's transcript: the work was done under `.claude/scratch/`, the CSV was rebuilt from the Parquet file and compared with the original by checksum — the first comparison did not match, the agent corrected the conversion and the second one did — and only then the raw copy and its two scripts were removed.
+- Measured on the fixture's tape (640,000 rows; Python 3.14.8, pandas 3.1.1, pyarrow 26.0.1): CSV 30.2 MB; Parquet with the writer's default codec 4.4 MB, with zstd 2.1 MB, without a codec 16.3 MB; CSV under gzip 4.2 MB, under zstd 5.6 MB.
+- This plan closed its own scratch with the command: 21 paths and 199.3 MB deleted (a virtual environment of 198.7 MB, a trial install, the live output), the seven files its acceptance criteria name kept, nothing refused.
+
+### Not covered
+- One live run; a model's behaviour is not deterministic. The fixture has no plan, so the run exercised the contract's sentences; the path through a plan — entries written into `## Leftovers` by `/run-task`, `cc-cleanup --plan` called at Finish — is covered by the unit tests, by reference checks and by this plan's own close, not by a live agent.
+- `cc-cleanup` compresses nothing and deletes nothing that a plan did not declare. An entry outside the repository (a cache in the home directory, a container, a volume) is printed, never deleted: the session removes it with the tool that created it, or the owner does.
+- The report samples untracked and ignored files outside scratch; tracked files and the contents of scratch are not sampled. It judges by a `zlib` sample, not by the file's codec: a file under a light codec that still shrinks by half is listed (on the fixture, Feather with its default codec: 19.6 MB, the sample at 37%).
+- The report's ten largest paths are crowded by small cache directories when one large directory dominates.
+- A live run of `agenttest.sh` leaves the child session's transcript, and whatever memory files the child wrote, in the configuration directory's project store; nothing collects them.
+- Of the evidence files this plan's Log cites, only the seven named in its acceptance criteria are still on disk: the close removed the other red outputs and the baseline run, as the new rule says; what they showed is in the Log lines.
+- A session without a plan has the contract's sentence and the age-based collector, no mechanism.
+- pandas 3.1.1 does not read a zstd-compressed CSV without an extra package; the reference names the standard-library module of Python 3.14 for that.
+- The selftest took 528 s at the start, with a research agent running beside it, and 150 s at the close.
+
 ## stable-2026-12-12 — fewer tests: module tests before a mark, the gate set at the close, no duplicates and no stubs
 
 Plan: `docs/plans/fewer-tests.md`.
