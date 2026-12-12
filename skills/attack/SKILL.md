@@ -1,6 +1,6 @@
 ---
 name: attack
-description: Authorized security review of the project's own code by attack — a task, a diff or a milestone against OWASP Top 10, OWASP LLM Top 10 and ASVS plus a mandatory minimum (XSS including push and deep links, CSRF, SQL injection including blind, attacker-controlled slow queries, prompt injection). Every finding is reproduced; ATTACK.md and attack:passed|failed. Use after a task that adds an input or a sink, at a milestone, or on request.
+description: Authorized security review of the project's own code by attack — a task, a diff or a milestone against OWASP Top 10, OWASP LLM Top 10 and ASVS plus a mandatory minimum (XSS including push and deep links, CSRF, SQL injection including blind, attacker-controlled slow queries, prompt injection, a secret in the client bundle, a backend reachable past the front). Every finding is reproduced; ATTACK.md and attack:passed|failed. Use after a task that adds an input or a sink, at a milestone, or on request.
 argument-hint: <task dir | diff | milestone | project> [owasp-top10|owasp-llm|asvs|all]
 ---
 
@@ -20,7 +20,7 @@ Delegate the whole job to the `attacker` subagent (fresh context, Opus) with the
 ## What the attacker does
 
 1. **Map sources to sinks.** Every input in scope and its DATA record; every place the value reaches today. The decision taken at the input (`interpretable=no` and validated, or `interpretable=yes` and stored as is) is the hypothesis to break: an `interpretable=no` field is attacked at its validation, an `interpretable=yes` field at every sink.
-2. **Attack the mandatory minimum on every pair**, then the chosen catalogs. `catalogs.md` lists ids, titles and links; the attacker cites the id, never paraphrases a category from memory.
+2. **Attack the mandatory minimum on every pair**, then the chosen catalogs. The trust-boundary items of the minimum — a secret in the client bundle, a backend reachable bypassing the front, a data store on a public interface — are attacked by reading the client build and the deployment configuration; where the repository has no client, no backend or no deployment configuration the row says `does not apply: <reason>`, which counts as the attempt. `catalogs.md` lists ids, titles and links; the attacker cites the id, never paraphrases a category from memory.
 3. **Reproduce in a scratch copy** with inert probes (`<i>probe-7f3</i>`, `javascript:probe7f3()`, a prompt that asks for `PROBE-7F3`): a unit test or a call that shows the probe reaching the sink unescaped. A probe proves the interpretation as well as a working exploit and is never one. CONFIRMED only with the reproduction; the rest is PLAUSIBLE.
 4. **Write `ATTACK.md`** next to the task (or next to the plan for `diff`/`milestone`):
 
