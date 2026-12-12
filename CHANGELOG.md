@@ -2,6 +2,39 @@
 
 One entry per `stable-*` tag, newest first. The reasons and the evidence behind each entry are in the plan under `docs/plans/` named in it.
 
+## stable-2026-12-12 — fewer tests: module tests before a mark, the gate set at the close, no duplicates and no stubs
+
+Plan: `docs/plans/fewer-tests.md`.
+
+### Changed
+- When tests run. Before a task is marked `[x]`: its verify command and the unit tests of the touched module — the narrowest selection the runner offers (a file, a package, a name filter) — plus the declared linters and type checks on the changed files. Nothing wider: not the whole suite, not integration, not end-to-end. The gate set (the fast tier whole, its integration tests included) runs at `T00` as the baseline, when the plan closes, and before a push or a deploy. Contract `## Tests`, template `AGENTS.md`, `/plan`, `/run`, `/run-task`, `/task`.
+- **In force on install.** The gate set is no longer sent through `cc-pertask run` before every mark, and the per-task time limit is gone from the template `docs/PROJECT.md` and from `/intake`. `cc-pertask run` itself still works, for plans already running with it in their frozen verify lines.
+- `cc-pertask` is the ledger of the gate set: `record` stores a fingerprint of the tracked tree with the result, `status` owes every command that has not run on the tree as it is now, and `record` on the tree of a command's last green run prints `FRESH` and does not run it (`--force` runs anyway). The plan file, a task directory's labels and notes, reports beside the plan, scratch and any `--ignore <path>` are left out of the fingerprint; untracked files are not in it.
+- How tests are written: one test per behaviour, through the public entry point; before a new test the existing ones are searched, and one that already exercises the behaviour is extended (`/plan` writes `extends <test>` into the task line); a stub — it asserts only that a mock was called, that nothing raised, or a constant — is not a test. Whether a task has a test is decided in its plan line: `/run-task` no longer writes an unplanned test when code proves critical, it records `uncovered critical code: <path>` under `## Assumptions` and the Finish report lists those lines for `/test`.
+- The review loop: a reviewer's regression case goes into an existing test when one can catch the defect, one finding gives one test, and a finding about a test itself adds none.
+- `/run` Finish runs each gate command once and does not run again an acceptance command that is one of them; the assembly child of a split task runs the tests of the touched modules.
+- Template `docs/PROJECT.md` §6: the row `Unit tests of one module` (the command with `{path}`); `/intake` asks it. `cc-sessiontime` counts that command as a run.
+
+### Added
+- `/test-audit` and `test-auditor` write `## Removal list` into `TEST-AUDIT.md`: one line per test — its id, `delete` or `merge into <id>`, the evidence; confirmed candidates only, never the only test that guards critical code. The audit still changes no test.
+- `/test prune <TEST-AUDIT.md>` executes the lines of that list the owner agreed to: stale evidence is skipped, a test that guarded critical code goes only after the surviving test was seen red on a break of that code, the touched modules' tests run once, every removal is declared under `## Assumptions`.
+- `reviewer` reports a stub or a duplicate among the tests of a diff, each with a reproduction: a break that leaves the stub green; the earlier test and one break that turns both red.
+- `integrity-check` reports a constant assertion added to a test file (`assert True`, `assertTrue(True)`, `expect(true).toBe(true)`, `assert.ok(true)`, `assert!(true)`), declared like a suppression.
+- Agent case `tests-lean-run`: `/run` on a three-task plan in a fixture whose test wrapper counts its runs from the working tree. The judge holds the plan closed, the behaviour present, at most two whole-suite runs, at most one new test function, and every test red under at least one break of the code (result plus one, a constant, a swallowed exception).
+
+### Evidence
+- `./selftest.sh`: 719 checks at the start, 752 at the end, none red; the 719 are green again except three `rules-pertask-*` pins retired with the rule they pinned; the live install 770. New: 27 `rules-fewer-*` reference checks, all seen red before the texts were written; `integrity-stub-flagged` red before the code and `integrity-stub-real-assert-silent` red on an over-broad pattern.
+- `cc-pertask`: 7 new unit tests, 5 red before the code and 2 red on mutants; 37 in the file, all green. `cc-sessiontime`: the existing runner test extended and seen red first; 64 green.
+- The `tests-lean-run` judge, before the paid run, through `agenttest.sh` with a scripted agent, on four end states: a second test for a tested behaviour red, a stub red, the whole suite before every mark red — each for its own reason and no other — and a good state green.
+- One live run under the installed contract: the whole suite ran once (the close), one module's tests ten times; test functions went from three to four (the one the plan names); every test went red under a break. The reviewer ran and reported two defects in the rounding; both regression cases were added as rows of the existing table, not as new tests.
+
+### Not covered
+- One live run; a model's behaviour is not deterministic. The writing rules are checked by reference and by this one run, not across projects.
+- `integrity-check` matches single-line constant assertions only; a test with an empty body or one that asserts a mock was called is left to the reviewer and to `/test-audit`.
+- `/test prune`, the removal list and the reviewer's two new findings are checked by reference: no live run of them.
+- `cc-pertask` ignores untracked files in its fingerprint, so a gate command is not owed after a new file that was never staged.
+- The close run of the selftest took 206 s against 128 s at the start; the cause was not investigated.
+
 ## stable-2026-11-30 — computation over bulk data: vectorised, compiled, streamed, measured
 
 Plan: `docs/plans/bulk-data.md`.
