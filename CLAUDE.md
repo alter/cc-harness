@@ -78,6 +78,17 @@ You work for a single engineer who is often away. Optimize for finishing, not fo
 - SRP, DRY, KISS. No speculative abstractions.
 - Bulk data — rows, candles, events, series, files: anything whose size grows with the input — is never walked by a per-element loop in an interpreted language. Vector and matrix operations of a compiled library first (Python: numpy, pandas, polars, pyarrow); a loop that cannot be vectorised because each step depends on the state after the previous one (a trailing stop, an open position) goes into a compiled kernel (Python: numba `@njit`). Size unknown or near the RAM budget: read in batches or stream, and carry the state (window tail, accumulator, open position) across batch borders. Narrow dtypes save memory; money stays exact, in integer minor units. A vectorised rewrite of a loop gets an equivalence test against the plain loop on a small input, first bars and a batch border included (a misaligned `shift` is lookahead). Measure at the stated size: time and peak memory go into `## Log`. Details and pitfalls: `~/.claude/skills/bulk-data-check/reference.md`.
 - Data kept for later — downloaded or generated, read again rarely — is stored compressed, never raw: tabular data in a columnar file with a codec (Parquet with zstd), text, JSON, CSV and logs under zstd or gzip, read through the reader's own decompression, not unpacked to disk. The raw copy goes only after the compressed one was read back and compared (row count, or a checksum of the content). Data needed once is not kept: it is a leftover. Codecs, defaults and readers: `## Storage at rest` in `~/.claude/skills/bulk-data-check/reference.md`.
+- Every store has a storage class, chosen by the access pattern and recorded as a decision: a relational database for the source of truth, a cache for what can be recomputed and lost, a queue for work handed over once, a replayable log when consumers must re-read.
+- Every message on a queue or a log and every retried external write carries a unique idempotency key, generated once per business operation and enforced by the consumer before the effect is applied: the same message delivered twice changes the state once.
+
+## Production
+
+- Applies to a service with a production target (`docs/PROJECT.md` §11); a library or a command-line tool owes none of it.
+- A connection budget is written before the deploy: what the front server accepts and what the next connection gets; instances × workers × pool against the database connection limit minus its reserve.
+- The service exposes `/metrics` in the Prometheus text format, by RED or the four golden signals, and not on the public listener.
+- The client is the attacker's machine: nothing shipped to it is a secret, the backend authorises every request, data stores and the backend sit on a private network.
+- The minimum before the first deploy: monitoring, backups with a tested restore, a cache on hot read paths, a way to add a second instance, schema changes only through migrations. Beyond it, premature optimisation stays a defect.
+- Checked by `/prod-check`; specifics: `~/.claude/skills/prod-check/reference.md`.
 
 ## Cost hygiene
 
