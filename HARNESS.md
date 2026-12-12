@@ -10,8 +10,8 @@
 ├── settings.json                   model, effort, cache, ceilings, hooks
 ├── statusline.sh                   status line: limits and cache
 ├── hooks/ (10)                     deterministic guards outside the model's context
-├── skills/ (13)                    /intake /task /plan /run /run-task /test /verify-task /diagnose /graphify /attack /test-audit /pgsql-slow-queries /bulk-data-check
-├── agents/ (12)                    Plan Explore scout test-runner researcher reviewer verifier worker attacker test-auditor pg-checker bulk-checker
+├── skills/ (14)                    /intake /task /plan /run /run-task /test /verify-task /diagnose /graphify /attack /test-audit /pgsql-slow-queries /bulk-data-check /prod-check
+├── agents/ (13)                    Plan Explore scout test-runner researcher reviewer verifier worker attacker test-auditor pg-checker bulk-checker prod-checker
 ├── night.sh                        the overnight run, one long session
 ├── install.sh selftest.sh uninstall.sh   backup → install → checks → rollback (INSTALL.md)
 ├── graph-setup.sh                   builds a code graph, refuses to wire one that would answer wrongly
