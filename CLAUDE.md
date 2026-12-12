@@ -84,7 +84,7 @@ You work for a single engineer who is often away. Optimize for finishing, not fo
 ## Production
 
 - Applies to a service with a production target (`docs/PROJECT.md` §11); a library or a command-line tool owes none of it.
-- A connection budget is written before the deploy: what the front server accepts and what the next connection gets; instances × workers × pool against the database connection limit minus its reserve.
+- A connection budget is written before the deploy: what the front server accepts and what the next connection gets; instances × workers × pool against the database connection limit minus its reserve, a pooler when the sum does not fit, a bounded pool with a timeout in the application.
 - The service exposes `/metrics` in the Prometheus text format, by RED or the four golden signals, and not on the public listener.
 - The client is the attacker's machine: nothing shipped to it is a secret, the backend authorises every request, data stores and the backend sit on a private network.
 - The minimum before the first deploy: monitoring, backups with a tested restore, a cache on hot read paths, a way to add a second instance, schema changes only through migrations. Beyond it, premature optimisation stays a defect.
