@@ -733,6 +733,13 @@ printf -- '---\nstatus: draft\ncreated: 2026-11-30\n---\n# P\n## Tasks\n- [ ] T0
 printf '## 6. Gate checks\n\n### Full tier\n\n```\ntrue\n```\n\n## 7. Delivery\n' > "$nb/docs/PROJECT.md"; printf 'import pandas as pd\n' > "$nb/calc.py"; : > "$TMP/claude-calls.log"
 PATH="$fb:$PATH" CC_NIGHT_ATTACK=0 CC_NIGHT_BULK=0 bash "$N" docs/plans/p.md "$nb" >/dev/null 2>&1
 if grep -q -- '/run ' "$TMP/claude-calls.log" && ! grep -q '/bulk-data-check' "$TMP/claude-calls.log"; then ok "night-bulk-off: CC_NIGHT_BULK=0 turns the check off"; else bad "night-bulk-off: CC_NIGHT_BULK=0 turns the check off" "$(cat "$TMP/claude-calls.log")"; fi
+nc="$TMP/night-cleanup"; mkdir -p "$nc/docs/plans" "$nc/.claude/scratch/p"; git -C "$nc" init -q
+printf -- '---\nstatus: draft\ncreated: 2026-12-12\n---\n# P\n## Tasks\n- [ ] T01 x — verify: `true`\n## Log\n' > "$nc/docs/plans/p.md"; head -c 3000000 /dev/zero > "$nc/.claude/scratch/p/left.bin"; : > "$TMP/claude-calls.log"
+out=$(PATH="$fb:$PATH" CC_NIGHT_TEST_AUDIT=0 bash "$N" docs/plans/p.md "$nc" 2>&1)
+check "night-follow-ups-without-full-run: a project with no full tier still gets the follow-ups" "$(cat "$TMP/claude-calls.log" 2>/dev/null)" '/attack milestone'
+check "night-cleanup-report: the night run ends with the report of what is left on disk" "$out" '^cleanup report: '
+: > "$TMP/claude-calls.log"; out=$(PATH="$fb:$PATH" CC_NIGHT_ATTACK=0 CC_NIGHT_TEST_AUDIT=0 CC_NIGHT_CLEANUP=0 bash "$N" docs/plans/p.md "$nc" 2>&1)
+if grep -q -- '/run ' "$TMP/claude-calls.log" && ! grep -q '^cleanup report: ' < <(printf '%s' "$out"); then ok "night-cleanup-off: CC_NIGHT_CLEANUP=0 turns the report off"; else bad "night-cleanup-off: CC_NIGHT_CLEANUP=0 turns the report off" "$out"; fi
 cp "$TMP/claude-calls.saved" "$TMP/claude-calls.log" 2>/dev/null
 check "night-runs-attack: /attack milestone follows the full run" "$(cat "$TMP/claude-calls.log" 2>/dev/null)" '/attack milestone'
 ls "$nr"/docs/plans/FULLRUN-*.md >/dev/null 2>&1 && ok "night-runs-full-tier: the full run follows /run, report next to the plan" || bad "night-runs-full-tier: the full run follows /run, report next to the plan" "$out"
@@ -1063,6 +1070,19 @@ fi
 [ -d "$st_dir" ] || st_dir="$SRC/sessiontime"
 unit_results "sessiontime" "$(SESSIONTIME_DIR="$st_dir" python3 -m unittest -v "$SRC/selftest/test_sessiontime.py" 2>&1)"
 
+echo "== leftovers collector"
+cl_dir="$TARGET/cleanup"
+if [ "$TARGET" != "$SRC" ]; then
+  [ -f "$cl_dir/cli.py" ] && ok "installed: cleanup package present" || bad "installed: cleanup package present" "missing $cl_dir/cli.py"
+  if [ "$TARGET" = "$HOME/.claude" ]; then cl_cmd="$HOME/bin/cc-cleanup"; else cl_cmd="$TARGET/bin/cc-cleanup"; fi
+  if [ -x "$cl_cmd" ]; then
+    wd="$TMP/installed-cleanup"; mkdir -p "$wd"; git -C "$wd" init -q
+    check "installed: $cl_cmd finds its package" "$(cd "$wd" && env -u CLAUDE_CONFIG_DIR bash "$cl_cmd" --report 2>&1)" '^cleanup report: '
+  else bad "installed: cc-cleanup command present" "no executable $cl_cmd"; fi
+fi
+[ -d "$cl_dir" ] || cl_dir="$SRC/cleanup"
+unit_results "cleanup" "$(CLEANUP_DIR="$cl_dir" python3 -m unittest -v "$SRC/selftest/test_cleanup.py" 2>&1)"
+
 echo "== per-task rules"
 RC="$TARGET/CLAUDE.md"; RT="$TARGET/project-template"; RS="$TARGET/skills"
 names(){ local name=$1 file=$2 pattern=$3; if grep -qE -- "$pattern" "$file" 2>/dev/null; then ok "$name"; else bad "$name" "no '$pattern' in ${file#"$TARGET"/}"; fi; }
@@ -1190,11 +1210,11 @@ done
 
 echo "== uninstall: a trial target"
 ut="$TMP/untrial"; uh="$TMP/unhome"; mkdir -p "$uh/bin"
-for w in cc-night cc-fullrun cc-pertask cc-sessiontime; do : > "$uh/bin/$w"; done
+for w in cc-night cc-fullrun cc-pertask cc-sessiontime cc-cleanup; do : > "$uh/bin/$w"; done
 if CC_BACKUP_DIR="$TMP/untrial-backup" CC_SKIP_PLUGINS=1 "$SRC/install.sh" "$ut" >/dev/null 2>&1 && HOME="$uh" "$SRC/uninstall.sh" "$TMP/untrial-backup" "$ut" >/dev/null 2>&1; then
   left=$(ls "$uh/bin" | tr '\n' ' ')
-  [ "$left" = "cc-fullrun cc-night cc-pertask cc-sessiontime " ] && ok "uninstall-trial-keeps-home-bin: commands outside the target stay" || bad "uninstall-trial-keeps-home-bin: commands outside the target stay" "left in the home bin: ${left:-nothing}"
-  gone=$(ls -d "$ut/bin/cc-night" "$ut/bin/cc-fullrun" "$ut/bin/cc-pertask" "$ut/bin/cc-sessiontime" "$ut/pertask" "$ut/sessiontime" 2>/dev/null | tr '\n' ' ')
+  [ "$left" = "cc-cleanup cc-fullrun cc-night cc-pertask cc-sessiontime " ] && ok "uninstall-trial-keeps-home-bin: commands outside the target stay" || bad "uninstall-trial-keeps-home-bin: commands outside the target stay" "left in the home bin: ${left:-nothing}"
+  gone=$(ls -d "$ut/bin/cc-night" "$ut/bin/cc-fullrun" "$ut/bin/cc-pertask" "$ut/bin/cc-sessiontime" "$ut/bin/cc-cleanup" "$ut/pertask" "$ut/sessiontime" "$ut/cleanup" 2>/dev/null | tr '\n' ' ')
   [ -z "$gone" ] && ok "uninstall-removes-commands: the target's commands and their packages are gone" || bad "uninstall-removes-commands: the target's commands and their packages are gone" "still there: $gone"
 else bad "uninstall-trial: install and uninstall of a trial target" "one of them failed"; fi
 
@@ -1246,7 +1266,7 @@ if command -v shellcheck >/dev/null; then
   sc=$(shellcheck -S warning "$H"/*.sh "$SRC"/*.sh 2>&1); [ -z "$sc" ] && ok "lint-shell: shellcheck, warnings and above" || bad "lint-shell: shellcheck, warnings and above" "$sc"
 else echo "  SKIP  lint-shell: shellcheck not installed"; fi
 if command -v ruff >/dev/null; then
-  rf=$(ruff check --no-cache --extend-exclude "$SRC/selftest/agentcases" "$H" "$SRC/project-template" "$SRC/selftest" "$SRC/fullrun" "$SRC/pertask" "$SRC/sessiontime" 2>&1); grep -q 'All checks passed' < <(printf '%s' "$rf") && ok "lint-python: ruff" || bad "lint-python: ruff" "$rf"
+  rf=$(ruff check --no-cache --extend-exclude "$SRC/selftest/agentcases" "$H" "$SRC/project-template" "$SRC/selftest" "$SRC/fullrun" "$SRC/pertask" "$SRC/sessiontime" "$SRC/cleanup" 2>&1); grep -q 'All checks passed' < <(printf '%s' "$rf") && ok "lint-python: ruff" || bad "lint-python: ruff" "$rf"
 else echo "  SKIP  lint-python: ruff not installed"; fi
 if command -v gitleaks >/dev/null && [ -d "$SRC/.git" ]; then
   gl=$(gitleaks git --no-banner --redact "$SRC" 2>&1); [ $? -eq 0 ] && ok "no-secrets: gitleaks over the history" || bad "no-secrets: gitleaks over the history" "$gl"

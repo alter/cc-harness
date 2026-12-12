@@ -65,13 +65,14 @@ claude \
   --settings '{"autoContinueAtUsageLimit":true}' \
   "/run $plan" || rc=$?
 
-fullrun=${CC_FULLRUN:-}
-if [ -z "$fullrun" ]; then
-  here=$(cd "$(dirname "$0")" && pwd)
-  if [ -x "$here/fullrun.sh" ]; then fullrun="$here/fullrun.sh"
-  elif [ -x "$here/cc-fullrun" ]; then fullrun="$here/cc-fullrun"
-  else fullrun=$(command -v cc-fullrun || true); fi
-fi
+here=$(cd "$(dirname "$0")" && pwd)
+find_tool() {
+  if [ -x "$here/$1.sh" ]; then echo "$here/$1.sh"
+  elif [ -x "$here/cc-$1" ]; then echo "$here/cc-$1"
+  else command -v "cc-$1" || true; fi
+}
+
+fullrun=${CC_FULLRUN:-$(find_tool fullrun)}
 if [ -n "$fullrun" ] && [ -f docs/PROJECT.md ] && grep -q '^### Full tier' docs/PROJECT.md; then
   echo "full run: every command of the full tier, report next to the plan"
   bash "$fullrun" --project "$project" --out "$(cd "$(dirname "$plan")" && pwd)" || true
@@ -81,7 +82,7 @@ fi
 
 plan_dir=$(cd "$(dirname "$plan")" && pwd)
 audit="$plan_dir/TEST-AUDIT.md"
-last_run=$(ls "$plan_dir"/FULLRUN-*.md 2>/dev/null | sort | tail -n 1)
+last_run=$(find "$plan_dir" -maxdepth 1 -name 'FULLRUN-*.md' | sort | tail -n 1)
 audit_due=""
 if [ ! -f "$audit" ] || [ -n "$(find "$audit" -mtime +6 2>/dev/null)" ]; then audit_due="the last audit is 7+ days old or missing"; fi
 if [ -n "$last_run" ] && grep -qE 'fast_doubled=1|full_over_budget=1' "$last_run"; then audit_due="the full run reports fast_doubled or full_over_budget"; fi
@@ -119,5 +120,10 @@ if [ "${CC_NIGHT_ATTACK:-1}" != 0 ]; then
     --effort high \
     --name "$name:attack" \
     -p "/attack milestone" < /dev/null || true
+fi
+
+cleanup=${CC_CLEANUP:-$(find_tool cleanup)}
+if [ "${CC_NIGHT_CLEANUP:-1}" != 0 ] && [ -n "$cleanup" ]; then
+  bash "$cleanup" --report || true
 fi
 exit "$rc"
