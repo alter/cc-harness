@@ -77,11 +77,14 @@ class Close(Repo):
         self.make("generated.csv")
         self.make(".claude/scratch/other/kept-by-another-plan.txt")
         self.make("notes.txt")
-        self.plan(leftovers=["downloads — delete: fetched for T03", "`generated.csv` — delete"])
+        tree = self.base / "merged-tree"
+        git(self.root, "worktree", "add", "-q", str(tree), "-b", "part")
+        self.plan(leftovers=["downloads — delete: fetched for T03", "`generated.csv` — delete", f"{tree} — delete: worktree of a merged part"])
         done = self.run_cli("--plan", PLAN)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         for gone in (SCRATCH, "downloads", "generated.csv"):
             self.assertFalse(self.exists(gone), gone)
+        self.assertFalse(tree.exists())
         for stays in (".claude/scratch/other/kept-by-another-plan.txt", "notes.txt", "src/app.py", PLAN):
             self.assertTrue(self.exists(stays), stays)
 
@@ -131,7 +134,16 @@ class Close(Repo):
         outside.mkdir()
         (outside / "victim.txt").write_text("x", encoding="utf-8")
         os.symlink(outside, self.root / "link-out")
+        dirty, unmerged = self.base / "dirty-tree", self.base / "unmerged-tree"
+        git(self.root, "worktree", "add", "-q", str(dirty), "-b", "dirty")
+        (dirty / "draft.txt").write_text("x", encoding="utf-8")
+        git(self.root, "worktree", "add", "-q", str(unmerged), "-b", "unmerged")
+        (unmerged / "work.txt").write_text("x", encoding="utf-8")
+        git(unmerged, "add", "work.txt")
+        git(unmerged, "commit", "-qm", "not merged")
         cases = {
+            str(dirty): dirty / "draft.txt",
+            str(unmerged): unmerged / "work.txt",
             "src/app.py": self.root / "src/app.py",
             "src": self.root / "src/app.py",
             "../outside/victim.txt": outside / "victim.txt",
