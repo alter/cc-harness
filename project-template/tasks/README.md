@@ -146,7 +146,10 @@ ROLE, DEPENDS.
 - **VERIFY tiers** — every item starts with `[fast]` or `[full]`; a heavy test
   (mutation, fuzzing, long integration) adds `heavy`: `[full, heavy]`. At most
   three `[fast, heavy]` items per task; `[full]` items run only in the full
-  (night or milestone) run. One item is reverse control and names the mutation
+  (night or milestone) run. A `[fast]` item is the task's own check or the
+  unit tests of the touched module; a gate command of `docs/PROJECT.md` §6 is
+  not a per-task item — the gate set runs when the plan closes. One item is
+  reverse control and names the mutation
   and the test that must go red. The validator requires it at levels `standard`
   and `release` of the row `Test coverage level` (`docs/PROJECT.md` §6); at
   `critical`, which is also what a missing row means, it is written for a task

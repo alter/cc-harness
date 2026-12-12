@@ -43,7 +43,7 @@ Decide before writing whether the work is one task or several. A part is separab
 When it splits, write the children in this order:
 1. `split:contract` — the signatures and the DATA records the parts rely on;
 2. `split:part` — one per separable part, each `depends:` on the contract, each with its own WRITE-SET; two parts may share a file only at different symbols (`file::Class.method`), never the same unit;
-3. `split:assembly` — depends on every part, merges them and runs the whole fast tier, the checks `cc-pertask` deferred in the parts included.
+3. `split:assembly` — depends on every part, merges them and runs the unit tests of the touched modules once on the merged tree; the gate set is left to the plan's close.
 
 Parts with no dependency between them and disjoint write sets are the ones `/run` may give to parallel workers.
 
@@ -99,7 +99,7 @@ DEPENDS
   Paths of tasks that must finish first, or (нет) / (none).
 ```
 
-A `[fast]` item that is a gate command of `docs/PROJECT.md` §6 runs through `cc-pertask run --plan <plan> -- <command>` before the task's mark: within the per-task limit it runs, over it it is deferred to the assembly child or the plan's close, where `cc-pertask status` must exit 0. Write the item as the bare command; the wrapper is the runner's business.
+A `[fast]` item is the task's own check or the unit tests of the touched module — a file, a package, a name filter; the row `Unit tests of one module` of `docs/PROJECT.md` §6 gives the form. A gate command of §6 is not a per-task VERIFY item: the gate set runs when the plan closes, each command once through `cc-pertask record --plan <plan> -- <command>`, and `cc-pertask status` must exit 0 there. An integration or end-to-end check that only this task can justify is a `[full]` item: it runs in the full run, at night or at a milestone, never before the task's mark.
 
 A no-logic task — its `+` lines change only copy, legal text, labels, styles, templates, docs or config values — has no VERIFY item that runs the gate set, e2e, integration or a local CI run, under any name ("checks before sending", "pre-push"). Its VERIFY items are the narrow checks for the touched files: a grep, a render, a lint of that file.
 
