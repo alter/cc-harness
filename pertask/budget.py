@@ -68,7 +68,7 @@ def save(path: pathlib.Path, state: dict) -> None:
 
 
 def entry(state: dict, command: str) -> dict:
-    return state["commands"].setdefault(command, {"seconds": None, "exit": None, "ran": 0, "skipped": 0})
+    return state["commands"].setdefault(command, {"seconds": None, "exit": None, "ran": 0, "skipped": 0, "tree": None, "ignore": []})
 
 
 def tick(state: dict) -> int:
@@ -76,13 +76,15 @@ def tick(state: dict) -> int:
     return state["seq"]
 
 
-def note_run(state: dict, command: str, seconds: float, code: int) -> None:
+def note_run(state: dict, command: str, seconds: float, code: int, tree: str | None = None, ignore: tuple[str, ...] = ()) -> None:
     record = entry(state, command)
     known = record["seconds"]
     if code == 0 or known is None or seconds > known:
         record["seconds"] = round(seconds, 2)
     record["exit"] = code
     record["ran"] = tick(state)
+    record["tree"] = tree
+    record["ignore"] = list(ignore)
 
 
 def note_skip(state: dict, command: str) -> None:
@@ -108,5 +110,20 @@ def runs_now(state: dict, command: str, seconds: float) -> bool:
     return command in fitting(state, seconds)
 
 
-def deferred(state: dict) -> list[str]:
-    return sorted(command for command, record in state["commands"].items() if record["skipped"] > record["ran"])
+def ignored(record: dict) -> tuple[str, ...]:
+    return tuple(record.get("ignore") or ())
+
+
+def fresh(record: dict | None, tree: str | None) -> bool:
+    return bool(record) and tree is not None and record["exit"] == 0 and record.get("tree") == tree
+
+
+def owed(record: dict, tree: str | None) -> bool:
+    if record["skipped"] > record["ran"]:
+        return True
+    known = record.get("tree")
+    return known is not None and tree is not None and known != tree
+
+
+def deferred(state: dict, tree_of=None) -> list[str]:
+    return sorted(command for command, record in state["commands"].items() if owed(record, tree_of(ignored(record)) if tree_of else None))

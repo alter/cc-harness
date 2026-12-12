@@ -273,5 +273,119 @@ class Cli(Project):
         self.assertEqual(self.call("run", "--", "true").returncode, 2)
 
 
+class Fresh(Project):
+    TASK_PLAN = "tasks/10-build/01-rates/PLAN.md"
+
+    def setUp(self):
+        super().setUp()
+        self.git("init", "-q")
+        self.write("src/a.py", "x = 1\n")
+        self.write("CHANGELOG.md", "# Changelog\n")
+        self.write(PLAN, "# plan\n")
+        self.write(self.TASK_PLAN, "# plan\n")
+        self.write("tasks/10-build/01-rates/labels.txt", "status:in_progress\n")
+        self.write("tasks/10-build/01-rates/task.txt", "TASK\n")
+        self.write(".claude/rules/area.md", "rule\n")
+        self.write(".claude/scratch/kept.txt", "out\n")
+        self.commit("base")
+
+    def git(self, *args):
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+    def write(self, name, text):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+
+    def commit(self, message):
+        self.git("add", "-A", "-f")
+        self.git("commit", "-q", "-m", message)
+
+    def call(self, *args):
+        return subprocess.run([sys.executable, str(PERTASK_DIR / "cli.py"), *args], cwd=self.root, capture_output=True, text=True, timeout=60)
+
+    def owed(self, plan=PLAN):
+        return self.call("status", "--plan", plan).returncode != 0
+
+    def test_owed_when_the_tree_changed(self):
+        changes = {
+            "an uncommitted edit": lambda: self.write("src/a.py", "x = 2\n"),
+            "a committed edit": lambda: (self.write("src/a.py", "x = 3\n"), self.commit("edit")),
+            "a tracked rule": lambda: self.write(".claude/rules/area.md", "other\n"),
+            "a staged new file": lambda: (self.write("src/b.py", "y = 1\n"), self.git("add", "src/b.py")),
+        }
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                self.assertEqual(self.call("record", "--plan", PLAN, "--", "true").returncode, 0)
+                self.assertFalse(self.owed())
+                change()
+                self.assertTrue(self.owed())
+
+    def test_not_owed_by_what_a_run_and_a_close_write(self):
+        self.write("src/a.py", "x = 2\n")
+        self.call("record", "--plan", PLAN, "--ignore", "CHANGELOG.md", "--", "true")
+        self.commit("the same content, committed")
+        self.write(PLAN, "# plan\n- [x] T01\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## entry\n")
+        self.write(".claude/scratch/kept.txt", "more\n")
+        self.commit("plan, changelog, scratch")
+        self.write("cache/untracked.bin", "left by a test run\n")
+        self.assertFalse(self.owed())
+        self.call("record", "--plan", self.TASK_PLAN, "--", "true")
+        self.write("tasks/10-build/01-rates/labels.txt", "status:done\n")
+        self.write("tasks/10-build/01-rates/FULLRUN-1.md", "report\n")
+        self.write(self.TASK_PLAN, "# plan\n- [x] T01\n")
+        self.git("add", "tasks")
+        self.assertFalse(self.owed(self.TASK_PLAN))
+        self.write("tasks/10-build/01-rates/task.txt", "TASK changed\n")
+        self.assertTrue(self.owed(self.TASK_PLAN))
+
+    def test_changelog_counts_unless_ignored(self):
+        self.call("record", "--plan", PLAN, "--", "true")
+        self.write("CHANGELOG.md", "# Changelog\n\n## entry\n")
+        self.assertTrue(self.owed())
+
+    def test_green_run_on_the_same_tree_is_not_repeated(self):
+        ran = self.root / "suite.ran"
+        self.assertEqual(self.call("record", "--plan", PLAN, "--", "touch suite.ran").returncode, 0)
+        ran.unlink()
+        again = self.call("record", "--plan", PLAN, "--", "touch suite.ran")
+        self.assertEqual(again.returncode, 0)
+        self.assertIn("FRESH", again.stdout)
+        self.assertFalse(ran.exists())
+        self.call("record", "--plan", PLAN, "--force", "--", "touch suite.ran")
+        self.assertTrue(ran.exists())
+        ran.unlink()
+        self.write("src/a.py", "x = 2\n")
+        self.call("record", "--plan", PLAN, "--", "touch suite.ran")
+        self.assertTrue(ran.exists())
+
+    def test_red_run_is_repeated(self):
+        ran = self.root / "suite.ran"
+        self.assertEqual(self.call("record", "--plan", PLAN, "--", "touch suite.ran; exit 1").returncode, 1)
+        ran.unlink()
+        self.assertEqual(self.call("record", "--plan", PLAN, "--", "touch suite.ran; exit 1").returncode, 1)
+        self.assertTrue(ran.exists())
+
+    def test_state_without_a_fingerprint_keeps_the_old_rule(self):
+        state = budget.empty()
+        budget.note_run(state, "touch suite.ran", 193, 0)
+        budget.save(budget.state_path(self.root, PLAN), state)
+        self.write("src/a.py", "x = 2\n")
+        self.assertFalse(self.owed())
+        self.call("run", "--plan", PLAN, "--", "touch suite.ran")
+        self.assertTrue(self.owed())
+
+
+class NoGit(Project):
+    def test_freshness_is_off_outside_git(self):
+        done = subprocess.run([sys.executable, str(PERTASK_DIR / "cli.py"), "record", "--plan", PLAN, "--", "true"], cwd=self.root, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0)
+        (self.root / "a.py").write_text("x = 1\n", encoding="utf-8")
+        status = subprocess.run([sys.executable, str(PERTASK_DIR / "cli.py"), "status", "--plan", PLAN], cwd=self.root, capture_output=True, text=True, timeout=60)
+        self.assertEqual(status.returncode, 0)
+        self.assertIn("not a git repository", status.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
