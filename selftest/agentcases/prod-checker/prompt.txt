@@ -1,0 +1,1 @@
+Run /prod-check with scope project (the whole repository). The procedure and the reference are in .claude/skills/prod-check/ (no ~/.claude copy here). Non-interactive.
