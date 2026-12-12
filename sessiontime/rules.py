@@ -40,6 +40,7 @@ REDIRECT = re.compile(r"(?<![0-9&>])>>?\s*([^\s;&|<>()]+)")
 PATH_LITERAL = re.compile(r"""["']([A-Za-z0-9_./@+-]+\.[A-Za-z0-9]{1,6})["']""")
 ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 GATE_HEADING = re.compile(r"^(#+)\s.*gate checks", re.IGNORECASE)
+MODULE_ROW = re.compile(r"^\s*\|\s*Unit tests of one module[^|\n]*\|([^|\n]*)\|", re.MULTILINE)
 
 
 @dataclasses.dataclass
@@ -100,6 +101,14 @@ def gate_runners(text: str) -> tuple[tuple[str, ...], ...]:
     return tuple(dict.fromkeys(found))
 
 
+def module_runners(text: str) -> tuple[tuple[str, ...], ...]:
+    found = MODULE_ROW.search(text)
+    command = found.group(1).strip().strip("`") if found else ""
+    if not command or command.startswith("_"):
+        return ()
+    return tuple((os.path.basename(words[0]),) for words in segments(command) if words and words[0] not in NEUTRAL)
+
+
 def load(root: str | os.PathLike, product: str = "", tests: str = "", runs: str = "") -> Rules:
     try:
         text = (pathlib.Path(root) / "docs" / "PROJECT.md").read_text(encoding="utf-8")
@@ -109,7 +118,7 @@ def load(root: str | os.PathLike, product: str = "", tests: str = "", runs: str 
     rules.product = listed(product) or row(text, PRODUCT_LABEL)
     rules.tests = listed(tests) or row(text, TESTS_LABEL) or DEFAULT_TESTS
     extra = tuple(tuple(token.split()) for token in listed(runs))
-    rules.runners = tuple(dict.fromkeys(rules.runners + gate_runners(text) + extra))
+    rules.runners = tuple(dict.fromkeys(rules.runners + gate_runners(text) + module_runners(text) + extra))
     return rules
 
 

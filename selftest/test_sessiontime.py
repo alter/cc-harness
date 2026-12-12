@@ -227,6 +227,7 @@ deploy-everything --now
 |---|---|
 | Product code paths | app/, lib/*.py |
 | Test paths | checks/ |
+| Unit tests of one module (the command, `{path}` for the file or package) | `./unit.sh {path}` |
 """
 
 
@@ -318,6 +319,7 @@ class Classifying(unittest.TestCase):
             with self.subTest(text=text[:40]):
                 self.assertEqual(self.bash("./selftest.sh > .claude/scratch/s.log 2>&1", book), ("runs", "runs"))
                 self.assertEqual(self.bash("python3 scripts/coverage_gate.py --run", book), ("runs", "runs"))
+                self.assertEqual(self.bash("./unit.sh lib/a.py", book), ("runs", "runs"))
                 self.assertEqual(self.bash("python3 scripts/other.py", book), ("other", "other"))
                 self.assertEqual(self.bash("deploy-everything --now", book), ("other", "other"))
 

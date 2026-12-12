@@ -80,7 +80,7 @@ Two tiers. The harness runs what is declared here and nothing else; a tool the p
 
 ### Fast tier
 
-Commands that must exit 0 before a task that changed logic is marked `[x]`. Each runs through `cc-pertask run --plan <plan> -- <command>`: `T00` measures every command once (`cc-pertask record`), and before a mark only the cheapest commands whose measured times add up to the per-task limit below run. The rest print `SKIPPED (per-plan)` and run before a push or a deploy and when the plan closes (`cc-pertask status` exits non-zero until they have). Unit tests, plus at most three heavy tests per task; the rest of the heavy tests belong to the full tier.
+Commands that must exit 0 when a plan closes and before a push or a deploy; `T00` runs them once as the baseline. Each runs through `cc-pertask record --plan <plan> -- <command>`: `cc-pertask status` exits non-zero while one has not run on the tree as it is, and a green run on an unchanged tree is not repeated. Unit tests, linters, type checks and the integration tests the project wants at every close; anything heavier belongs to the full tier. None of this set runs before a single `[x]`: a task runs its own check and the unit tests of the touched module, by the row `Unit tests of one module` below.
 
 ```
 _unanswered_
@@ -111,7 +111,7 @@ The first line uses pytest-split (`--splits N --group k`, groups from 1 — http
 |---|---|
 | How a test is marked full-only here (marker, build tag, `#[ignore]`, a directory, a separate command) | _unanswered_ |
 | Fast tier wall time at `T00`, seconds, from the run | _unanswered_ |
-| Per-task limit for gate checks, seconds | 30 |
+| Unit tests of one module (the command, `{path}` for the file or package) | _unanswered_ |
 | Product code paths | _unanswered_ |
 | Test paths | _unanswered_ |
 | Full tier budget, minutes, whole run (over it: a finding, and `/test-audit` is due) | _unanswered_ |
@@ -120,7 +120,7 @@ The first line uses pytest-split (`--splits N --group k`, groups from 1 — http
 | Audit: isolation between parallel workers (a command that runs two workers and fails when one sees the other's data) | _unanswered_ |
 | Audit: calls to the external resource per test (a command printing `<test id> <count>` lines; PostgreSQL: `pg_stat_statements` deltas or driver tracing) | _unanswered_ |
 
-The per-task limit is read by `cc-pertask`; change the number to change it. The two path rows are read by `cc-sessiontime`, which reports how a plan's time divides between writing product code, writing tests and running checks: comma-separated directory prefixes or globs (`src/, app/` and `tests/, *_test.go`).
+The module row is what a task runs before its mark (`pytest {path}`, `go test ./{path}/...`, `cargo test -p {path}`, `jest {path}`); `cc-sessiontime` counts it as a run. The two path rows are read by `cc-sessiontime`, which reports how a plan's time divides between writing product code, writing tests and running checks: comma-separated directory prefixes or globs (`src/, app/` and `tests/, *_test.go`).
 
 Baseline accepted as-is (pre-existing failures tolerated): _unanswered_
 
@@ -134,7 +134,7 @@ when this row is absent.
 - `standard` — a test for every behaviour change. The ratchet (`python3 scripts/coverage_gate.py --run`)
   runs at `T00` and when the plan closes.
 - `release` — as `standard`, and `/test` brings what is still uncovered under test by a list the owner
-  agreed to. The ratchet is in the list above and runs with the gate checks of every task.
+  agreed to. The ratchet is in the list above and runs with the gate checks.
 
 The level is raised by changing the row, or through `/test`, which reads the code and the existing tests,
 proposes what to cover and writes after agreement. The floor lives in `.coverage-gate.json` and rises on
