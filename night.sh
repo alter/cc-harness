@@ -113,6 +113,20 @@ if [ "${CC_NIGHT_BULK:-1}" != 0 ] && grep -rqlIE --include='*.py' --include='*.p
     -p "/bulk-data-check project" < /dev/null || true
 fi
 
+prod_target=
+if [ -f docs/PROJECT.md ]; then
+  prod_target=$(awk -F'|' '/^\| Production target/ { gsub(/^[ \t]+|[ \t]+$/, "", $3); print $3; exit }' docs/PROJECT.md)
+fi
+case "$prod_target" in _unanswered_|n/a|none) prod_target= ;; esac
+if [ "${CC_NIGHT_PROD:-1}" != 0 ] && { [ -n "$prod_target" ] || grep -rqlIE --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=venv --exclude-dir=site-packages '^[[:space:]]*(import|from)[[:space:]]+(pika|aio_pika|kombu|celery|dramatiq|kafka|aiokafka|confluent_kafka|faststream|nats)([[:space:].,]|$)|amqplib|kafkajs|bullmq|amqp091-go|streadway/amqp|segmentio/kafka-go|confluent-kafka-go|IBM/sarama|org\.apache\.kafka|com\.rabbitmq|rdkafka|amqps?://' . 2>/dev/null; }; then
+  echo "production: /prod-check project"
+  claude \
+    --dangerously-skip-permissions \
+    --effort high \
+    --name "$name:prod" \
+    -p "/prod-check project" < /dev/null || true
+fi
+
 if [ "${CC_NIGHT_ATTACK:-1}" != 0 ]; then
   echo "attack: /attack milestone, every catalog; ATTACK.md next to the plan"
   claude \

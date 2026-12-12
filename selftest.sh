@@ -740,6 +740,20 @@ check "night-follow-ups-without-full-run: a project with no full tier still gets
 check "night-cleanup-report: the night run ends with the report of what is left on disk" "$out" '^cleanup report: '
 : > "$TMP/claude-calls.log"; out=$(PATH="$fb:$PATH" CC_NIGHT_ATTACK=0 CC_NIGHT_TEST_AUDIT=0 CC_NIGHT_CLEANUP=0 bash "$N" docs/plans/p.md "$nc" 2>&1)
 if grep -q -- '/run ' "$TMP/claude-calls.log" && ! grep -q '^cleanup report: ' < <(printf '%s' "$out"); then ok "night-cleanup-off: CC_NIGHT_CLEANUP=0 turns the report off"; else bad "night-cleanup-off: CC_NIGHT_CLEANUP=0 turns the report off" "$out"; fi
+np="$TMP/night-prod"; mkdir -p "$np/docs/plans"
+printf -- '---\nstatus: draft\ncreated: 2026-12-12\n---\n# P\n## Tasks\n- [ ] T01 x — verify: `true`\n## Log\n' > "$np/docs/plans/p.md"
+night_prod() { : > "$TMP/claude-calls.log"; PATH="$fb:$PATH" CC_NIGHT_ATTACK=0 CC_NIGHT_TEST_AUDIT=0 CC_NIGHT_CLEANUP=0 "$@" bash "$N" docs/plans/p.md "$np" >/dev/null 2>&1; }
+printf '## 11. Production\n\n| Question | Answer |\n|---|---|\n| Production target (`none` when the repository never deploys) | one region, two instances |\n' > "$np/docs/PROJECT.md"
+night_prod env
+check "night-runs-prod-target: a repository whose PROJECT.md names a production target gets /prod-check project" "$(cat "$TMP/claude-calls.log" 2>/dev/null)" '/prod-check project'
+night_prod env CC_NIGHT_PROD=0
+if grep -q -- '/run ' "$TMP/claude-calls.log" && ! grep -q '/prod-check' "$TMP/claude-calls.log"; then ok "night-prod-off: CC_NIGHT_PROD=0 turns the check off"; else bad "night-prod-off: CC_NIGHT_PROD=0 turns the check off" "$(cat "$TMP/claude-calls.log")"; fi
+printf '## 11. Production\n\n| Question | Answer |\n|---|---|\n| Production target (`none` when the repository never deploys) | none |\n' > "$np/docs/PROJECT.md"; printf 'import json\n' > "$np/tool.py"
+night_prod env
+if grep -q -- '/run ' "$TMP/claude-calls.log" && ! grep -q '/prod-check' "$TMP/claude-calls.log"; then ok "night-skips-prod: target none and no queue client, no /prod-check"; else bad "night-skips-prod: target none and no queue client, no /prod-check" "$(cat "$TMP/claude-calls.log")"; fi
+printf 'import pika\n' > "$np/worker.py"
+night_prod env
+check "night-runs-prod-queue: code that imports a message-queue client gets /prod-check project without a target" "$(cat "$TMP/claude-calls.log" 2>/dev/null)" '/prod-check project'
 cp "$TMP/claude-calls.saved" "$TMP/claude-calls.log" 2>/dev/null
 check "night-runs-attack: /attack milestone follows the full run" "$(cat "$TMP/claude-calls.log" 2>/dev/null)" '/attack milestone'
 ls "$nr"/docs/plans/FULLRUN-*.md >/dev/null 2>&1 && ok "night-runs-full-tier: the full run follows /run, report next to the plan" || bad "night-runs-full-tier: the full run follows /run, report next to the plan" "$out"
