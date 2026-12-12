@@ -41,7 +41,7 @@ The effect: after any interruption — compaction, a usage limit, a restart — 
 1. Look first, ask second: language and framework versions, package manager, lockfile, tests, linter, CI, Docker, an existing `AGENTS.md`/`README.md`/`docs/`. If `docs/PROJECT.md` already exists, read it and ask only about the `_unanswered_` cells.
 2. The interview goes through AskUserQuestion, up to 4 questions per call, calls back to back, and never again afterwards: the name and who else touches this code; the goal and the first end-to-end journey (and what the first version must NOT do); which capabilities are needed (accounts, storage, payments, background work, scheduling…); which irreversible actions may run unattended and which never may; environments and network; the exact "done" commands (tests, linter, types, architecture check) and whether a red baseline is accepted; the delivery order.
 3. It does not ask about file layout, naming, library choice when the repo already has one, formatting, or anything listed under "decided by the agent".
-4. It writes `docs/PROJECT.md`: the **capability ledger** (`included` / `available` / `absent` / `removed`; no row means `absent`; dead code and an old migration are not a request), **"decided by the agent"** (classes of decision that are never asked about), **gate checks** (the commands verbatim and the per-task time limit, 30 seconds unless the owner says otherwise; `/plan` puts them behind `cc-pertask run` in the verify line of every task that changes logic), **the unattended policy** and what must become `[!] BLOCKED`.
+4. It writes `docs/PROJECT.md`: the **capability ledger** (`included` / `available` / `absent` / `removed`; no row means `absent`; dead code and an old migration are not a request), **"decided by the agent"** (classes of decision that are never asked about), **gate checks** (the commands verbatim and the command that runs the unit tests of one module; `/plan` records the gate set at `T00` and puts the module tests, never a gate command, into the verify line of a task that changes logic), **the unattended policy** and what must become `[!] BLOCKED`.
 5. If there is no `AGENTS.md`, it creates one from the template and makes `CLAUDE.md` contain only `@AGENTS.md`. It suggests `.claude/rules/*.md` with `paths:`. It runs `scripts/project_check.py`.
 
 The result is a five-line summary and a path. After that there are no more questions about the project.
@@ -62,7 +62,7 @@ The result is a five-line summary and a path. After that there are no more quest
 
 **Phase 2, the interview — all questions, once.** AskUserQuestion, up to 4 per call, calls back to back, and never again. A question is asked only if the answer changes the code; options are concrete, the recommended one first. Mandatory coverage: boundaries (what is out), acceptance criteria, irreversible actions, external systems, what to do when tests are already red, and priority if time runs out.
 
-**Phase 3, the plan file.** `PLAN.md` in the task directory (built from `task.txt`: GOAL → Goal, VERIFY → acceptance criteria with commands, HUMAN items marked and not closable by `/run`; `+` → Tasks; `−` → Out of scope verbatim; DEPENDS → every dependency must be `status:done`, otherwise the first task is `[!] BLOCKED: depends on …`), otherwise `docs/plans/<slug>.md`. Sections: `status`, Goal, Acceptance criteria, Stack, Decisions, Assumptions, Out of scope, Tasks, Log. Task rules: `T00` is the baseline (gate checks before any edit, the pre-existing red recorded in the Log); every task is ≤ ~1 hour and ends in a verifiable state with a command that includes the gate checks; an architectural decision becomes a check (`import-linter`), not a paragraph; anything in the "must become BLOCKED" column of `PROJECT.md` is a separate task at the end marked `(needs confirmation)`; a task that adds a capability also updates its ledger row; 20 small tasks beat 5 vague ones.
+**Phase 3, the plan file.** `PLAN.md` in the task directory (built from `task.txt`: GOAL → Goal, VERIFY → acceptance criteria with commands, HUMAN items marked and not closable by `/run`; `+` → Tasks; `−` → Out of scope verbatim; DEPENDS → every dependency must be `status:done`, otherwise the first task is `[!] BLOCKED: depends on …`), otherwise `docs/plans/<slug>.md`. Sections: `status`, Goal, Acceptance criteria, Stack, Decisions, Assumptions, Out of scope, Tasks, Log. Task rules: `T00` is the baseline (gate checks before any edit, the pre-existing red recorded in the Log); every task is ≤ ~1 hour and ends in a verifiable state with its own command — for a logic task its test or the unit tests of the touched module, never a gate command; an architectural decision becomes a check (`import-linter`), not a paragraph; anything in the "must become BLOCKED" column of `PROJECT.md` is a separate task at the end marked `(needs confirmation)`; a task that adds a capability also updates its ledger row; 20 small tasks beat 5 vague ones.
 
 **Phase 4, hand-off.** One final question: "clean window" (recommended) → the plan stays `status: draft` (a `running` plan with open tasks makes `stop-guard` block the planning window itself), print the two lines `/clear` and `/run <plan>` and stop (the interview noise stays out of the execution context; `/run` sets `running` in the clean window); "start here, now" → `running` and straight into execution (sensible up to ~10 tasks); "I will edit it first" → stop.
 
@@ -77,7 +77,7 @@ The session does the tasks itself, one at a time, following the `run-task` proce
 1. **Reads only**: the `T##` line, `## Goal`, `## Decisions`, `## Assumptions`, `## Out of scope`, the last 10 lines of `## Log`; in a tree, that task's `task.txt` (CONTEXT lists what to open first) and `PROTOCOL.md`; `docs/PROJECT.md` §5–6. Other tasks' details only if named as a dependency.
 2. **Checks its authority**: `(needs confirmation)` on the line, or an action from the "must become BLOCKED" column → `- [!] BLOCKED: needs confirmation`, a Log line, next task.
 3. **Does the work**, keeping noise out of the context: repository search → `scout`; tests, builds, linters, long commands → `test-runner`; documentation, changelogs, an unfamiliar subsystem → `researcher`; a review before a risky commit → `reviewer`. It reads only what it will edit, and only the window it needs (Grep first).
-4. **Verifies**: the task's `verify:` command, the tests covering the files it touched, plus the gate checks through `cc-pertask run` — the commands whose measured times fit the per-task limit run, the others print `SKIPPED (per-plan)` and are owed before a push or a deploy and at the plan's close (the coverage ratchet among them when `docs/PROJECT.md` §6 lists it — a fallen floor fails the task). Pass → `- [x]`, a `- <time> T## done: …` line in the Log, `git add <the files it changed>` and a commit (never `git add -A`: submodule pointers and marker files). Fail → `/diagnose` (§7). Still red → the line stays `- [ ]` and the Log gets `- <time> T## open: <root cause or best hypothesis, with evidence>`, so the next attempt starts from evidence rather than zero.
+4. **Verifies**: the task's `verify:` command and, when the task changed logic, the unit tests of the touched module (the narrowest selection the runner offers: a file, a package, a name filter) plus the declared linters and type checks on the changed files. Nothing wider runs before a mark: the gate set waits for the plan's close, a push or a deploy. Pass → `- [x]`, a `- <time> T## done: …` line in the Log, `git add <the files it changed>` and a commit (never `git add -A`: submodule pointers and marker files). Fail → `/diagnose` (§7). Still red → the line stays `- [ ]` and the Log gets `- <time> T## open: <root cause or best hypothesis, with evidence>`, so the next attempt starts from evidence rather than zero.
 5. **A decision made alone** → one line under `## Assumptions`. A question to the user: never.
 6. Between tasks: nothing. No `/clear`, no manual `/compact`, no recap of what was done. The next task starts from the plan line. If the model catches itself re-reading the plan header, that is context bloat, not progress.
 
@@ -91,7 +91,7 @@ The session does the tasks itself, one at a time, following the `run-task` proce
 - Reverse control: VERIFY items that demand it are executed and the red output is kept in `NOTES.md`.
 - Before closing: `python3 tasks/check.py` — zero problems. Commit messages follow `PROTOCOL.md`; submodules in its order.
 
-**Finish.** No open tasks and all `[x]` → `status: done`, one more run of every acceptance criterion, each one marked; in a tree, the `labels.txt` rules above plus the list of directories ready for `/verify-task`, which the user starts; then a report: what changed, why, which checks ran with results, remaining risk, a suggested commit message. If any `[!]` remain → `status: paused`, a list of the blocked tasks with reasons, and the last word is `NEED_HUMAN`. Only that word releases the stop-guard.
+**Finish.** No open tasks and all `[x]` → `status: done`; when some task changed logic, each gate command once through `cc-pertask record` (a green run on an unchanged tree prints `FRESH` and is not repeated) and the comparison with the `T00` baseline; then every acceptance criterion command, each one marked, except one that is itself a gate command; the `uncovered critical code` notes listed as candidates for `/test`; in a tree, the `labels.txt` rules above plus the list of directories ready for `/verify-task`, which the user starts; then a report: what changed, why, which checks ran with results, remaining risk, a suggested commit message. If any `[!]` remain → `status: paused`, a list of the blocked tasks with reasons, and the last word is `NEED_HUMAN`. Only that word releases the stop-guard.
 
 At the start, `/run` says once: "to make this survive API hiccups, type `/goal all tasks in <plan> are [x] or [!]`" — and does not wait for an answer.
 
@@ -140,16 +140,25 @@ nobody is awake to notice.
   it in the task line — the test, or `no test (critical level: <reason>)`; the contract repeats it; a test
   that was green on its first run has proved nothing yet.
 - Every fixed bug gets the test that would have caught it, in the same task, at every level.
-- Before `[x]`: the tests covering the touched files, then the gate checks through `cc-pertask run`: the
-  cheapest commands whose measured times fit the per-task limit (30 seconds unless `docs/PROJECT.md` says
-  otherwise). The checks that do not fit are not run before every mark; they run before a push or a deploy
-  and when the plan closes, and `cc-pertask status` exits non-zero until they have. A plan made only of
-  changes without logic carries no task that runs heavy suites. Before the plan closes: the full
-  suite, compared with the `T00` baseline in `## Log` — a test green at `T00` and red now is a regression this
-  run caused, and it is fixed or the plan ends `paused` naming it.
+- Before `[x]`: the task's verify command and the unit tests of the touched module — a file, a package, a
+  name filter; the row `Unit tests of one module` in `docs/PROJECT.md` §6 — plus the declared linters and
+  type checks on the changed files. Nothing wider. The gate set, the fast tier whole with its integration
+  tests, runs three times in the life of a plan: at `T00` as the baseline, when the plan closes, and before
+  a push or a deploy, each command through `cc-pertask record`. `cc-pertask status` exits non-zero while a
+  gate command has not run on the tree as it is now; a green run on an unchanged tree prints `FRESH` and is
+  not repeated. A plan made only of changes without logic carries no task that runs heavy suites. At the
+  close the suite is compared with the `T00` baseline in `## Log` — a test green at `T00` and red now is a
+  regression this run caused, and it is fixed or the plan ends `paused` naming it.
+- Few tests, each earning its place: one per behaviour, through the public entry point; an existing test
+  that already exercises the behaviour is extended, a second one is a duplicate; a stub — it asserts only
+  that a mock was called, that nothing raised, or a constant — is not a test. The task line decides whether
+  a task has a test; critical code met along the way is noted as `uncovered critical code: <path>`, not
+  covered on the spot. `integrity-check` flags a constant assertion added to a test file, the reviewer
+  reports a stub or a duplicate in a diff with a reproduction, `/test-audit` writes a `## Removal list` and
+  `/test prune` executes the lines the owner agreed to.
 - `scripts/coverage_gate.py` holds a floor in `.coverage-gate.json`: it rises when coverage grows, never
   falls by itself, and exits non-zero when coverage drops past the tolerance. It is off at `critical`, runs
-  at `T00` and at the plan's close at `standard`, and with every task's gate checks at `release`. Lowering
+  at `T00` and at the plan's close at `standard`, and with the gate set at `release`. Lowering
   the floor is a decision written into `docs/PROJECT.md` with a date and a reason.
 - `/test` is how coverage is raised, on purpose: measure first, read the code and the existing tests, then
   **propose** — what to cover by risk (money and data, branchy code, every past defect, contracts, then
