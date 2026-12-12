@@ -181,3 +181,24 @@ The signal files of the repository when this file was last reconciled with it: m
 
 ```fingerprint
 ```
+
+## 11. Production
+
+Asked only of a service that is deployed. `none` in the first row means the repository never deploys: every other row then holds `n/a` and nothing more is asked; a repository with a queue and no target records the storage class and the idempotency key in the plan's `D<n>` lines instead. `/prod-check` compares these rows with the code and the configuration, and a production deploy task does not start while a cell here is still unanswered. `nothing yet: <reason>` is an answer for the cache row.
+
+| Question | Answer |
+|---|---|
+| Production target (`none` when the repository never deploys) | _unanswered_ |
+| Front server: connections accepted at once, and what the next one gets | _unanswered_ |
+| Instances, and workers per instance | _unanswered_ |
+| Application pool per worker: size, overflow, timeout | _unanswered_ |
+| Database: connection limit, reserve, pooler | _unanswered_ |
+| Storage classes in use, and why each | _unanswered_ |
+| Idempotency key: where it is generated, where it is enforced | _unanswered_ |
+| Cache: what, where, how it is invalidated | _unanswered_ |
+| Metrics endpoint, and what scrapes it | _unanswered_ |
+| Public entry points; what is private; outbound access of the backend | _unanswered_ |
+| Backups: what, how often, date of the last tested restore | _unanswered_ |
+| Migrations tool | _unanswered_ |
+| Second instance: how it is added, what state is local | _unanswered_ |
+| Load: measured or declared | _unanswered_ |
