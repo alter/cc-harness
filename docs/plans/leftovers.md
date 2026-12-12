@@ -1,5 +1,5 @@
 ---
-status: draft
+status: running
 created: 2026-12-12
 ---
 # leftovers — a session removes what it created, and data kept for later is stored compressed
@@ -60,7 +60,7 @@ bash 5.3.9, Python 3.14.8 (standard library only for the harness; `zlib` for the
 - Production rules — the next plan. Rewriting finished plans or earlier `CHANGELOG.md` entries.
 
 ## Tasks
-- [ ] T00 Baseline, after `fewer-tests` is done: `cc-pertask record --plan docs/plans/leftovers.md -- ./selftest.sh` and `cc-pertask record --plan docs/plans/leftovers.md -- ./agenttest.sh --self-check`; the count of checks and any red ones into `## Log` — verify: `cc-pertask status --plan docs/plans/leftovers.md; grep -q '^status: done' docs/plans/fewer-tests.md && grep -q 'T00' docs/plans/leftovers.md`
+- [x] T00 Baseline, after `fewer-tests` is done: `cc-pertask record --plan docs/plans/leftovers.md -- ./selftest.sh` and `cc-pertask record --plan docs/plans/leftovers.md -- ./agenttest.sh --self-check`; the count of checks and any red ones into `## Log` — verify: `cc-pertask status --plan docs/plans/leftovers.md; grep -q '^status: done' docs/plans/fewer-tests.md && grep -q 'T00' docs/plans/leftovers.md`
 - [ ] T01 Research through `web-researcher`: `## Storage at rest` in `skills/bulk-data-check/reference.md` for pandas 3.1, pyarrow 26, polars (the version the file already pins) and Python 3.14 — the Parquet codecs and each writer's default, how to set zstd and a level, reading a compressed CSV, JSON or log stream without unpacking it to disk (`gzip`, the standard-library zstd module of 3.14, the readers' `compression=` argument), what compression ratio the sources report for CSV against Parquet, reading back and comparing before the raw copy is deleted, why an already compressed file is not compressed again; every item with its URL, each URL fetched by the session — verify: `python3 -c "import sys;t=open('skills/bulk-data-check/reference.md').read();s=t.split('## Storage at rest')[1].split('\n## ')[0];b=[l for l in s.splitlines() if l.startswith('- ')];sys.exit(0 if len(b)>=8 and all('https://' in l for l in b) else 1)"`
 - [ ] T02 Tests first, `selftest/test_cleanup.py`, on temporary git repositories: the close deletes the plan's scratch and `delete` entries; keeps a scratch file named in an acceptance criterion and `keep` and `evidence` entries; does not keep a path named only in a task line; a criterion naming `live.txt` does not keep the directory `live/`; refuses a tracked file, a path outside the root, a symlink leading out, the root and `.git`, and exits non-zero on a refusal; a plan without `## Leftovers` still gets its scratch cleaned; `test_report_*`: sizes of scratch and of the largest untracked and ignored directories, a compressible file above the threshold listed, a compressed one and one under the threshold not listed, nothing deleted. Run once before the package exists: `python3 -m unittest -q selftest/test_cleanup.py > .claude/scratch/leftovers/red-cleanup.txt 2>&1` — verify: `test -s selftest/test_cleanup.py && grep -qE 'FAILED|ERROR' .claude/scratch/leftovers/red-cleanup.txt`
 - [ ] T03 `cleanup/plan.py` (the section parser, the kept set, the guards, the deletion), `cleanup/report.py` (sizes through git, the compressibility sample), `cleanup/cli.py` (`--plan <plan>`, `--report`, `--dry-run`, `--repo`), `cleanup.sh`. Reverse control for the guards: in a scratch copy the tracked-file guard is removed and the test output kept in `red-guard.txt` — verify: `python3 -m unittest -q selftest/test_cleanup.py 2>&1 | tail -n 1 | grep -q '^OK' && grep -qE 'FAILED|ERROR' .claude/scratch/leftovers/red-guard.txt && bash cleanup.sh --report --repo "$PWD" > /dev/null`
@@ -79,3 +79,4 @@ bash 5.3.9, Python 3.14.8 (standard library only for the harness; `zlib` for the
 ## Leftovers
 
 ## Log
+- 2026-12-12 T00 done: baseline: selftest 752 passed, 0 failed (528 s, while a research agent ran beside it; 206 s at the close of fewer-tests); agenttest --self-check ok; cc-pertask status 0
