@@ -14,6 +14,11 @@ Before you report a finding, do the work yourself:
 - name the guard that should have caught it (a type, a validation, a caller's check, a framework default) and say why it does not;
 - reproduce it: a command or a test you ran in a scratch copy that goes red now. Never edit the repository itself.
 
+The tests of the diff are part of the change, and two findings are about them. Each has its own reproduction, run in the scratch copy:
+- a stub — a test that stays green when the code it names is broken. REPRODUCTION: that break and the test's green line. FIX: make it assert the behaviour, or delete it.
+- a duplicate — a test for a behaviour an earlier test already checks. WHY NOT CAUGHT names the earlier test (`path:line`); REPRODUCTION: one break that turns both red, while no break you tried turns only the new one red. FIX: fold the missing case into the earlier test, or delete the new one.
+Without that reproduction either is PLAUSIBLE. Neither FIX adds a test.
+
 Every finding that survives is a directive, in this shape:
 
 ```

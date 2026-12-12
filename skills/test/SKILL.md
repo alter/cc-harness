@@ -1,7 +1,7 @@
 ---
 name: test
-description: Raise test coverage on purpose — measure, read the code and the existing tests, propose what to cover by risk, and write only after agreement; every test red first and proved by breaking the code. Wires the coverage ratchet at levels standard and release. Use before a release, when coverage is missing, before a risky change, or after a regression got through.
-argument-hint: <module, path or behaviour to cover; empty to start from the whole project>
+description: Raise test coverage on purpose — measure, read the code and the existing tests, propose what to cover by risk, and write only after agreement; every test red first and proved by breaking the code. Wires the coverage ratchet at levels standard and release. With `prune <TEST-AUDIT.md>` it goes the other way: executes a removal list the owner agreed to. Use before a release, when coverage is missing, before a risky change, or after a regression got through.
+argument-hint: <module, path or behaviour to cover; empty to start from the whole project; or: prune <TEST-AUDIT.md>>
 ---
 
 # /test
@@ -63,7 +63,7 @@ At `critical` skip this section: no gate file, no ratchet command, no floor.
 - Write the agreed level into the row `Test coverage level` of `docs/PROJECT.md` §6 and fill the coverage rows next to it.
 - Create `.coverage-gate.json` at the repository root — `command` (the test run that produces a report), `format` (`coverage-py` | `json-summary` | `cobertura` | `lcov` | `go`), `report` (the file it writes), `floor: 0`, `tolerance: 0.2` — then `python3 scripts/coverage_gate.py --run --set-floor` to record where the project stands today. The floor is a fact, not a target.
 - `standard`: the ratchet is not a gate command. `/plan` runs `python3 scripts/coverage_gate.py --run` at `T00` and `/run` runs it again when the plan closes.
-- `release`: add `python3 scripts/coverage_gate.py --run` to the gate checks in `docs/PROJECT.md` §6. From then on it rides in the gate set of every task that changes logic, through `cc-pertask run` and under the same per-task limit as the other gate commands. Where its measured run fits the limit, `/run` cannot mark `[x]` while coverage has fallen below the floor by more than the tolerance; where it does not, it is deferred with the other long checks and holds the plan's close instead.
+- `release`: add `python3 scripts/coverage_gate.py --run` to the gate checks in `docs/PROJECT.md` §6. From then on it runs with the gate set — at `T00`, when the plan closes and before anything leaves the machine, through `cc-pertask record` — and a plan cannot close while coverage has fallen below the floor by more than the tolerance.
 - The floor rises by itself when coverage grows and never falls on its own. **Lowering it by hand is a decision, not a fix**: it goes into `docs/PROJECT.md` with a reason and a date, or it does not happen.
 
 ## 5a. A one-off mutation audit — when coverage is green and you still do not trust it
@@ -122,3 +122,16 @@ tests actually assert. Not on a schedule.
 - What is still uncovered on purpose, and why, and what the owner declined from the proposal — the honest boundary, the same list `/verify-task` writes under "what was not checked".
 - The level row as it stands now.
 - After a mutation audit: the survivors, split into tests to write and survivors accepted with a reason. Never the score.
+
+## 7. Prune — `/test prune <TEST-AUDIT.md>`
+
+The other direction: fewer tests, on purpose. Sections 1–6 do not apply and no test is written. The input is the `## Removal list` that `/test-audit` wrote: one line per test — its id, `delete` or `merge into <id>`, the evidence.
+
+- **By hand**: show the list and ask through AskUserQuestion which lines to execute — all, none, or the ones the owner names. Only agreed lines are executed.
+- **From a task of a plan with `status: running`**: ask nothing. Execute only a list the task line names as agreed; a list it does not name is not touched.
+- Before a line is executed, its evidence is checked on the tree as it is now: the test exists, and so does the test named as covering the same behaviour. A line whose evidence went stale is skipped and reported.
+- `delete` removes the test and whatever only it used (a fixture, a helper, a data file). `merge into <id>` moves the one case the surviving test lacks into it, then removes the test.
+- A test that guarded critical code is removed only after the survivor proved itself: break that code in a scratch copy and keep the red output of the surviving test. No red means the line is refuted — it is not executed and is reported.
+- After the removals: the unit tests of the touched modules, once. The gate set waits for the plan's close.
+- Every removed test is declared under `## Assumptions` of the plan with the list's path (without a plan: in the report). `integrity-check` asks for exactly that declaration.
+- Report: lines executed, skipped and refuted; the number of tests and the time of the touched modules' tests, before and after.
