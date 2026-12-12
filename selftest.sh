@@ -1058,10 +1058,8 @@ echo "== per-task rules"
 RC="$TARGET/CLAUDE.md"; RT="$TARGET/project-template"; RS="$TARGET/skills"
 names(){ local name=$1 file=$2 pattern=$3; if grep -qE -- "$pattern" "$file" 2>/dev/null; then ok "$name"; else bad "$name" "no '$pattern' in ${file#"$TARGET"/}"; fi; }
 lacks(){ local name=$1 file=$2 pattern=$3 hit; hit=$(grep -nE -- "$pattern" "$file" 2>/dev/null | head -2); if [ -f "$file" ] && [ -z "$hit" ]; then ok "$name"; else bad "$name" "${hit:-missing ${file#"$TARGET"/}}"; fi; }
-names "rules-pertask-contract-run: gate checks before a mark go through cc-pertask run" "$RC" 'cc-pertask run'
 names "rules-pertask-contract-deferred: a skipped check is run with cc-pertask record" "$RC" 'cc-pertask record'
 names "rules-pertask-contract-close: cc-pertask status proves nothing is owed" "$RC" 'cc-pertask status'
-names "rules-pertask-template-limit-row: PROJECT.md carries the limit row" "$RT/docs/PROJECT.md" '^\| Per-task limit for gate checks, seconds \|'
 names "rules-pertask-template-fast-tier: the fast tier names cc-pertask" "$RT/docs/PROJECT.md" 'cc-pertask'
 names "rules-pertask-template-agents: AGENTS.md names cc-pertask" "$RT/AGENTS.md" 'cc-pertask'
 for skill in plan run run-task task intake test; do
@@ -1069,7 +1067,6 @@ for skill in plan run run-task task intake test; do
 done
 names "rules-pertask-skill-plan-measure: T00 measures the gate set" "$RS/plan/SKILL.md" 'cc-pertask record'
 names "rules-pertask-skill-run-close: the plan closes on cc-pertask status" "$RS/run/SKILL.md" 'cc-pertask status'
-names "rules-pertask-skill-intake-row: /intake writes the limit row" "$RS/intake/SKILL.md" 'Per-task limit for gate checks'
 lacks "rules-pertask-retired-template: the fast tier is no longer copied into every verify line" "$RT/docs/PROJECT.md" 'copies them into every'
 lacks "rules-pertask-retired-intake: the fast tier is no longer copied into every verify line" "$RS/intake/SKILL.md" 'copies them into every'
 lacks "rules-pertask-retired-test: the ratchet is no longer in every verify line" "$RS/test/SKILL.md" "every task's verify line includes it"
@@ -1081,6 +1078,34 @@ fi
 names "rules-no-gate-task-contract: a no-logic plan carries no heavy-suite task" "$RC" 'no-logic'
 names "rules-no-gate-task-plan: /plan forbids a heavy-suite task in a no-logic plan" "$RS/plan/SKILL.md" 'no-logic'
 names "rules-no-gate-task-task: /task forbids a heavy-suite VERIFY item in a no-logic task" "$RS/task/SKILL.md" 'no-logic'
+
+echo "== fewer tests rules"
+RA="$TARGET/agents"
+names "rules-fewer-contract-module: before a mark only the tests of the touched module run" "$RC" 'touched module'
+names "rules-fewer-contract-stub: a stub is not a test" "$RC" 'stub'
+names "rules-fewer-contract-duplicate: an existing test is extended, not repeated" "$RC" 'duplicate'
+lacks "rules-fewer-contract-retired: the gate set is not run before every mark" "$RC" 'cc-pertask run'
+names "rules-fewer-agents-module: AGENTS.md names the tests of the touched module" "$RT/AGENTS.md" 'touched module'
+names "rules-fewer-agents-stub: AGENTS.md forbids a stub" "$RT/AGENTS.md" 'stub'
+lacks "rules-fewer-agents-retired: AGENTS.md does not run the gate set before every mark" "$RT/AGENTS.md" 'cc-pertask run'
+names "rules-fewer-template-module-row: PROJECT.md carries the module-test row" "$RT/docs/PROJECT.md" '^\| Unit tests of one module'
+lacks "rules-fewer-template-retired: PROJECT.md has no per-task limit row" "$RT/docs/PROJECT.md" 'Per-task limit for gate checks'
+for skill in plan run run-task task; do
+  names "rules-fewer-skill-$skill: /$skill names the tests of the touched module" "$RS/$skill/SKILL.md" 'touched module'
+done
+for skill in plan run-task task intake; do
+  lacks "rules-fewer-skill-$skill-retired: /$skill does not send the gate set through cc-pertask run" "$RS/$skill/SKILL.md" 'cc-pertask run'
+done
+names "rules-fewer-run-fresh: /run does not repeat a green run on an unchanged tree" "$RS/run/SKILL.md" 'unchanged tree'
+names "rules-fewer-run-task-note: /run-task notes uncovered critical code instead of writing an unplanned test" "$RS/run-task/SKILL.md" 'uncovered critical code'
+lacks "rules-fewer-run-task-retired: /run-task writes no test the task line did not name" "$RS/run-task/SKILL.md" 'write the test anyway'
+names "rules-fewer-intake-module-row: /intake asks the module-test command" "$RS/intake/SKILL.md" 'Unit tests of one module'
+lacks "rules-fewer-intake-retired: /intake asks no per-task limit" "$RS/intake/SKILL.md" 'Per-task limit'
+names "rules-fewer-test-prune: /test executes an agreed removal list" "$RS/test/SKILL.md" 'prune'
+names "rules-fewer-audit-list: /test-audit writes the removal list" "$RS/test-audit/SKILL.md" 'Removal list'
+names "rules-fewer-auditor-list: test-auditor writes the removal list" "$RA/test-auditor.md" 'Removal list'
+names "rules-fewer-reviewer-stub: the reviewer reports a stub" "$RA/reviewer.md" 'stub'
+names "rules-fewer-reviewer-duplicate: the reviewer reports a duplicate" "$RA/reviewer.md" 'duplicate'
 
 echo "== lean rules"
 LEVEL_ROW='Test coverage level'
